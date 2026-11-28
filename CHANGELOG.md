@@ -14,6 +14,19 @@
   loads the compiler only when it scans code, and says how to run it when the
   compiler is missing: `npx -p @trychert/sdk -p typescript@5 chert-sdk adopt <path>`.
 
+### Upgrade steps for adapter users
+
+- If you import `@trychert/sdk/sendblue-adapter`, `linq-adapter` or
+  `blooio-adapter`, install the provider SDK in your own project. These are the
+  tested versions:
+  `npm install sendblue@3.20.1`, `npm install @linqapp/sdk@0.78.0` or
+  `npm install @blooio/sdk@0.0.2`.
+- If you ran `chert-sdk adopt --write` with 0.4.0, it removed the provider
+  package from your `package.json`. Add it back with the command above, or the
+  adapter import fails with `ERR_MODULE_NOT_FOUND`.
+- Other subpaths (`imessage`, `facetime`, the fetch adapters and the root
+  export) need no extra package.
+
 ## npm 0.4.0 and Python 0.3.0 source
 
 npm 0.4.0 is published from the verified artifact in the
