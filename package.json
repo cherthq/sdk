@@ -1,7 +1,18 @@
 {
   "name": "@trychert/sdk",
   "version": "0.4.0",
-  "description": "Unified Chert iMessage, FaceTime control-plane, provider adapters and migration CLI",
+  "description": "Chert SDK: iMessage and FaceTime for AI agents, with provider adapters and a migration CLI",
+  "homepage": "https://chert.dev",
+  "bugs": "https://github.com/cherthq/sdk/issues",
+  "keywords": [
+    "chert",
+    "imessage",
+    "facetime",
+    "ai-agent",
+    "voice-agent",
+    "video-agent",
+    "sdk"
+  ],
   "type": "module",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
