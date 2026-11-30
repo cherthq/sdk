@@ -1,7 +1,18 @@
 {
   "name": "@trychert/sdk",
   "version": "0.4.0",
-  "description": "Unified Chert iMessage, FaceTime control-plane, provider adapters and migration CLI",
+  "description": "Chert SDK: iMessage and FaceTime for AI agents, with provider adapters and a migration CLI",
+  "homepage": "https://chert.dev",
+  "bugs": "https://github.com/cherthq/sdk/issues",
+  "keywords": [
+    "chert",
+    "imessage",
+    "facetime",
+    "ai-agent",
+    "voice-agent",
+    "video-agent",
+    "sdk"
+  ],
   "type": "module",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
@@ -46,6 +57,10 @@
     "test:integration": "bun run build && bun scripts/test-integration.ts"
   },
   "devDependencies": {
+    "@blooio/sdk": "0.0.2",
+    "@linqapp/sdk": "0.78.0",
+    "sendblue": "3.20.1",
+    "typescript": "5.9.2",
     "@cherthq/better-auth": "workspace:*",
     "better-auth": "1.7.14",
     "@types/bun": "1.3.14",
@@ -64,11 +79,16 @@
     "@cherthq/media": "workspace:*",
     "@cherthq/living": "workspace:*"
   },
-  "dependencies": {
-    "@blooio/sdk": "0.0.2",
-    "@linqapp/sdk": "0.78.0",
-    "sendblue": "3.20.1",
-    "typescript": "5.9.2"
+  "dependencies": {},
+  "peerDependencies": {
+    "@blooio/sdk": "*",
+    "@linqapp/sdk": "*",
+    "sendblue": "*"
+  },
+  "peerDependenciesMeta": {
+    "@blooio/sdk": { "optional": true },
+    "@linqapp/sdk": { "optional": true },
+    "sendblue": { "optional": true }
   },
   "license": "MIT",
   "repository": {

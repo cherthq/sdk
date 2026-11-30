@@ -13,6 +13,14 @@ and Python 0.3.0 source. These methods do not enable the service in production.
 **New here? Start with the [setup guide](docs/SETUP.md).** Coding agents can read
 [`llms.txt`](llms.txt) or run `chert-sdk context`.
 
+**Using Claude Code?** Connect it to your Chert project over MCP, then sign in once
+in your browser. It gets read access to your project, lines, messages and calls:
+
+```sh
+claude mcp add --transport http chert https://app.trychert.com/api/mcp
+claude mcp login chert
+```
+
 Better Auth users: the [iMessage phone transport](docs/BETTER_AUTH.md) ships in
 npm 0.3.0. It adds phone
 verification alongside existing email auth, not instead of it.
@@ -168,6 +176,12 @@ import { ChertControlPlane } from '@trychert/sdk/facetime';
 import Sendblue from '@trychert/sdk/sendblue-adapter';
 ```
 
+The `linq`, `sendblue` and `blooio` adapters extend the provider's own SDK, and
+`@trychert/sdk` does not install it. Keep it in your project: `@linqapp/sdk`,
+`sendblue` or `@blooio/sdk`. `chert-sdk adopt --write` keeps it. The tested
+versions are in [COMPATIBILITY.md](COMPATIBILITY.md). The other adapters and the
+rest of the SDK need no provider package.
+
 ### Unified session preview
 
 The new backend contract supports one approved session and project across both
@@ -262,8 +276,14 @@ bunx --package @trychert/sdk@0.4.0 chert-sdk context
 bunx --package @trychert/sdk@0.4.0 chert-sdk facetime status
 bunx --package @trychert/sdk@0.4.0 chert-sdk facetime lines
 bunx --package @trychert/sdk@0.4.0 chert-sdk facetime workers
-bunx --package @trychert/sdk@0.4.0 chert-sdk adopt ./my-app          # Dry-run migration report
-bunx --package @trychert/sdk@0.4.0 chert-sdk adopt ./my-app --write  # Applies supported rewrites
+```
+
+`adopt` reads your code with the TypeScript 5 compiler, which the SDK does not
+install. Run it with npx, which takes both packages:
+
+```sh
+npx -p @trychert/sdk@0.4.0 -p typescript@5 chert-sdk adopt ./my-app          # Dry-run migration report
+npx -p @trychert/sdk@0.4.0 -p typescript@5 chert-sdk adopt ./my-app --write  # Applies supported rewrites
 ```
 
 `context` prints JSON with the SDK version, which credentials are set (never

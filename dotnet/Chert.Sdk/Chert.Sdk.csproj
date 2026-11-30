@@ -11,7 +11,7 @@
     <RootNamespace>TryChert</RootNamespace>
     <Description>Chert iMessage and FaceTime clients with explicit independent credentials and single-attempt HTTP transports.</Description>
     <Authors>Chert</Authors>
-    <PackageProjectUrl>https://trychert.com</PackageProjectUrl>
+    <PackageProjectUrl>https://chert.dev</PackageProjectUrl>
     <RepositoryType>git</RepositoryType>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
     <PackageReadmeFile>README.md</PackageReadmeFile>
