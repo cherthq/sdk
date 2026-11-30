@@ -13,6 +13,14 @@ and Python 0.3.0 source. These methods do not enable the service in production.
 **New here? Start with the [setup guide](docs/SETUP.md).** Coding agents can read
 [`llms.txt`](llms.txt) or run `chert-sdk context`.
 
+**Using Claude Code?** Connect it to your Chert project over MCP, then sign in once
+in your browser. It gets read access to your project, lines, messages and calls:
+
+```sh
+claude mcp add --transport http chert https://app.trychert.com/api/mcp
+claude mcp login chert
+```
+
 Better Auth users: the [iMessage phone transport](docs/BETTER_AUTH.md) ships in
 npm 0.3.0. It adds phone
 verification alongside existing email auth, not instead of it.
