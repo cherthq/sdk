@@ -13,7 +13,7 @@ describe('public adoption resources',()=>{
   expect(await client.listProjects()).toEqual([membership]);
   expect(await client.listIntegrations()).toEqual({items:[integration,override]});
   expect(await client.getCallTranscript('opaque/id')).toEqual(transcript);
-  expect(seen.map(r=>r.url)).toEqual(['projects','integrations','calls/opaque%2Fid/transcript'].map(p=>`https://facetime.trychert.com/api/v1/${p}`));
+  expect(seen.map(r=>r.url)).toEqual(['projects','integrations','calls/opaque%2Fid/transcript'].map(p=>`https://app.chert.dev/api/v1/${p}`));
   expect(seen[0]!.headers.has('x-chert-project-id')).toBe(false);
   for(const request of seen.slice(1))expect(request.headers.get('x-chert-project-id')).toBe(project);
   for(const request of seen)expect(request.headers.get('authorization')).toBe('Bearer user');
@@ -40,7 +40,7 @@ describe('control-plane wire contracts',()=>{
   const fetcher=(async(url:Parameters<typeof fetch>[0],init?:RequestInit)=>{requests.push({url:String(url),headers:new Headers(init?.headers)});return Response.json({data:{}});}) as typeof fetch;
   const client=new ChertControlPlane({token:'user-fixture',projectId:project,fetch:fetcher});
   await client.beginLogin({device_name:'Test'});await client.pollLogin({device_code:'code'});await client.billingStatus();await client.whoami();
-  expect(requests.map(r=>r.url)).toEqual(['cli/logins','cli/logins/token','billing','cli/whoami'].map(path=>`https://facetime.trychert.com/api/v1/${path}`));
+  expect(requests.map(r=>r.url)).toEqual(['cli/logins','cli/logins/token','billing','cli/whoami'].map(path=>`https://app.chert.dev/api/v1/${path}`));
   for(const request of requests.slice(0,2)){expect(request.headers.has('Authorization')).toBe(false);expect(request.headers.has('x-chert-project-id')).toBe(false);}
   for(const request of requests.slice(2)){expect(request.headers.get('Authorization')).toBe('Bearer user-fixture');expect(request.headers.get('x-chert-project-id')).toBe(project);}
   await expect(new ChertControlPlane({fetch:fetcher}).billingStatus()).rejects.toMatchObject({status:401});
@@ -48,7 +48,7 @@ describe('control-plane wire contracts',()=>{
   expect(requests).toHaveLength(4);
  });
  it('validates explicit overrides rather than falling back to production',async()=>{
-  for(const baseUrl of ['', 'https://facetime.trychert.com/api/v1', 'https://control.example/#fragment', 'http://control.example'])expect(()=>new ChertControlPlane({baseUrl})).toThrow();
+  for(const baseUrl of ['', 'https://app.chert.dev/api/v1', 'https://control.example/#fragment', 'http://control.example'])expect(()=>new ChertControlPlane({baseUrl})).toThrow();
   for(const baseUrl of ['https://override.example/', 'http://localhost:3000/']){
    let requested='';const client=new ChertControlPlane({baseUrl,fetch:(async(url:Parameters<typeof fetch>[0])=>{requested=String(url);return Response.json({data:{}});}) as typeof fetch});
    await client.beginLogin({device_name:'Test'});expect(requested).toBe(`${new URL(baseUrl).origin}/api/v1/cli/logins`);
@@ -73,7 +73,7 @@ describe('control-plane wire contracts',()=>{
   expect(await client.validateCoupon('EXAMPLE','coupon-123')).toEqual(replies[3]);
   expect(requests.map(r=>JSON.parse(r.init.body as string))).toEqual([{action:'checkout',plan:'shared'},{action:'checkout',plan:'dedicated',coupon_code:'EXAMPLE'},{action:'cancel'},{action:'validate_coupon',coupon_code:'EXAMPLE'}]);
   expect(requests.map(r=>new Headers(r.init.headers).get('Idempotency-Key'))).toEqual(['checkout-1','checkout-2','cancel-123','coupon-123']);
-  for(const r of requests){expect(r.url).toBe('https://facetime.trychert.com/api/v1/billing');expect(r.init.method).toBe('POST');expect(new Headers(r.init.headers).get('Authorization')).toBe('Bearer user-fixture');expect(new Headers(r.init.headers).get('x-chert-project-id')).toBe(project);expect(r.init.redirect).toBe('error');}
+  for(const r of requests){expect(r.url).toBe('https://app.chert.dev/api/v1/billing');expect(r.init.method).toBe('POST');expect(new Headers(r.init.headers).get('Authorization')).toBe('Bearer user-fixture');expect(new Headers(r.init.headers).get('x-chert-project-id')).toBe(project);expect(r.init.redirect).toBe('error');}
  });
  it('preserves time-limited coupon results without inventing a monthly total',async()=>{
   const result={code:'EXAMPLE',percent_off:100,mode:'test' as const,currency:'usd',due_now:0,access_hours:24,plans:['shared' as const]};

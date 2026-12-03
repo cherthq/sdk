@@ -44,8 +44,8 @@ static partial class Program
         {
             var options = new FaceTimeOptions { Token = "face-secret", ProjectId = Project };
             var messaging = new IMessageOptions { ApiKey = "message-secret" };
-            Check(options.BaseUrl == "https://facetime.trychert.com/api/v1");
-            Check(messaging.BaseUrl == "https://console.trychert.com/api/v1");
+            Check(options.BaseUrl == "https://app.chert.dev/api/v1");
+            Check(messaging.BaseUrl == "https://console.chert.dev/api/v1");
             using var standalone = new FaceTimeClient(options);
             using var unified = new TryChert.ChertClient(messaging, options);
             Check(unified.IMessage is not null && unified.FaceTime is not null);

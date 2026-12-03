@@ -28,7 +28,7 @@ __all__ = ["ChertClient", "ChertAPIError", "QueuedTextReceipt", "ReactionReceipt
            "WebhookSubscriptions", "WebhookSubscriptionResponse", "CreatedWebhookSubscriptionResponse",
            "DeletedWebhookSubscription", "verify_webhook"]
 _UNSET = object()
-DEFAULT_IMESSAGE_URL = "https://console.trychert.com"
+DEFAULT_IMESSAGE_URL = "https://console.chert.dev"
 DEFAULT_MAX_RESPONSE_BYTES = 8 * 1024 * 1024
 MAX_URL_LENGTH = 16_384
 _CONTROL = re.compile(r"[\x00-\x20\x7f-\x9f]")

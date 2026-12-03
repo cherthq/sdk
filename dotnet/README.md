@@ -35,8 +35,8 @@ using var chert = new ChertClient(
 var lines = await chert.FaceTime!.ListLinesAsync(limit: 10, cancellationToken: cancellation);
 ```
 
-iMessage defaults to `https://console.trychert.com/api/v1` and FaceTime to
-`https://facetime.trychert.com/api/v1`. Ordinary callers provide credentials/project,
+iMessage defaults to `https://console.chert.dev/api/v1` and FaceTime to
+`https://app.chert.dev/api/v1`. Ordinary callers provide credentials/project,
 not URLs. Explicit `BaseUrl` overrides remain available for tests and self-hosting;
 only omission selects a default, while null, empty and invalid overrides reject.
 **Merge/publication remain held for live contract verification.** Canonical

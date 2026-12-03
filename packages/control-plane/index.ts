@@ -114,7 +114,7 @@ const serverCodes = new Set([...safeCodes,
 export class ChertControlPlane {
   private readonly origin:string; private readonly token?:string;private readonly projectId?:string;private readonly fetcher:typeof globalThis.fetch;
   constructor(options:ClientOptions={}){
-    const rawURL=options.baseUrl === undefined ? 'https://facetime.trychert.com' : options.baseUrl;
+    const rawURL=options.baseUrl === undefined ? 'https://app.chert.dev' : options.baseUrl;
     let url:URL;try{
       if(typeof rawURL!=='string'||/[\x00-\x20\x7f\\?#]/.test(rawURL)||!/^https?:\/\//i.test(rawURL)||rawURL.split('/').slice(3).join('/')!=='')throw new TypeError();
       url=new URL(rawURL);

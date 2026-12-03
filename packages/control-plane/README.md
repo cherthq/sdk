@@ -19,7 +19,7 @@ if (result.status === 'approved') {
 }
 ```
 
-The default origin is `https://facetime.trychert.com`. Optional `baseUrl` overrides
+The default origin is `https://app.chert.dev`. Optional `baseUrl` overrides
 must be HTTPS origins (or loopback HTTP), not API paths: `/api/v1` is appended once.
 Empty/null overrides are rejected. iMessage uses its separate default origin and
 credentials. Feature availability must be verified for your project; defaults

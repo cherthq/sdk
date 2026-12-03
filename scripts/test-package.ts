@@ -83,7 +83,7 @@ const intercept = async (url, init) => {
 const defaults = new ChertSDK({ projectId: 'project', imessage: { apiKey: 'message-key', fetch: intercept }, facetime: { token: 'face-token', fetch: intercept } });
 await defaults.imessage.request('/whoami');
 await defaults.facetime.whoami();
-assert.deepEqual(requests.map(r => r.url), ['https://console.trychert.com/api/v1/whoami', 'https://facetime.trychert.com/api/v1/cli/whoami']);
+assert.deepEqual(requests.map(r => r.url), ['https://console.chert.dev/api/v1/whoami', 'https://app.chert.dev/api/v1/cli/whoami']);
 assert.equal(requests[0].headers.get('Authorization'), 'Bearer message-key');
 assert.equal(requests[0].headers.has('x-chert-project-id'), false);
 assert.equal(requests[1].headers.get('Authorization'), 'Bearer face-token');
@@ -101,15 +101,15 @@ const unified = await ChertSDK.connect({accessToken:unifiedToken,projectId:unifi
   if (String(url).endsWith('/sdk/capabilities')) {
     assert.equal(headers.has('Authorization'),false);
     return Response.json({data:{contract:'chert-unified',contract_version:1,
-      auth:{scheme:'Bearer',token_prefix:'chu_',audience:'chert.unified-api:v1',login_url:'https://facetime.trychert.com/api/v1/cli/logins'},
-      services:{imessage:{base_url:'https://console.trychert.com/api/v1'},facetime:{base_url:'https://facetime.trychert.com/api/v1'}},
+      auth:{scheme:'Bearer',token_prefix:'chu_',audience:'chert.unified-api:v1',login_url:'https://app.chert.dev/api/v1/cli/logins'},
+      services:{imessage:{base_url:'https://console.chert.dev/api/v1'},facetime:{base_url:'https://app.chert.dev/api/v1'}},
       scopes:['imessage:events:read','imessage:webhooks:manage','imessage:messages:send','facetime:calls:read','facetime:calls:create','facetime:calls:control']}});
   }
   assert.equal(headers.get('Authorization'),'Bearer '+unifiedToken);
   assert.equal(headers.get('X-Chert-Contract'),'chert-unified-v1');
   assert.equal(headers.has('X-Chert-Tenant'),false);
   if (String(url).includes('console.')) {
-    assert.equal(String(url),'https://console.trychert.com/api/v1/send');
+    assert.equal(String(url),'https://console.chert.dev/api/v1/send');
     assert.equal(init.method,'POST');
     assert.deepEqual(JSON.parse(init.body),{phone:'+15555550123',body:'Hello',idempotency_key:'consumer'});
     return Response.json(wire,{status:200,headers:{'X-Chert-Contract':'chert-unified-v1'}});
@@ -141,7 +141,7 @@ assert.deepEqual(await billing.cancelSubscription('cancel-key'),billingReplies[2
 assert.deepEqual(await billing.validateCoupon('EXAMPLE','coupon-key'),billingReplies[3]);
 assert.deepEqual(billingRequests.map(r=>r.body),[undefined,{action:'checkout',plan:'dedicated',coupon_code:'EXAMPLE'},{action:'cancel'},{action:'validate_coupon',coupon_code:'EXAMPLE'}]);
 assert.deepEqual(billingRequests.map(r=>r.method),['GET','POST','POST','POST']);
-for (const request of billingRequests) { assert.equal(request.url,'https://facetime.trychert.com/api/v1/billing'); assert.equal(request.headers.get('Authorization'),'Bearer user-fixture'); }
+for (const request of billingRequests) { assert.equal(request.url,'https://app.chert.dev/api/v1/billing'); assert.equal(request.headers.get('Authorization'),'Bearer user-fixture'); }
 assert.deepEqual(billingRequests.slice(1).map(r=>r.headers.get('Idempotency-Key')),['checkout-key','cancel-key','coupon-key']);
 for (const name of ${JSON.stringify(portable.map(specifier))}) assert.ok(Object.keys(await import(name)).length, name);
 console.log('All portable unified exports loaded without workspace packages.');

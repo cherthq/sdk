@@ -21,7 +21,7 @@ test('chat creation preserves fresh and evolving replay bodies with a single key
   for (const reply of replies) {
     let calls = 0;
     const client = new ChertClient({ apiKey: 'fixture', fetch: async (url, init) => {
-      calls++; expect(String(url)).toBe('https://console.trychert.com/api/v1/chats');
+      calls++; expect(String(url)).toBe('https://console.chert.dev/api/v1/chats');
       expect(init?.method).toBe('POST'); expect(init?.redirect).toBe('error');
       expect(new Headers(init?.headers).get('authorization')).toBe('Bearer fixture');
       expect(JSON.parse(String(init?.body))).toEqual(body);
@@ -63,7 +63,7 @@ test('history and lookup preserve their distinct schemas and encode opaque IDs',
   const replies = [{ messages: [message], has_more: true }, outbound, received];
   const paths = ['chats/opaque%2Fid%3F/messages', 'messages/opaque%2Fid%3F', 'messages/legacy'];
   const client = new ChertClient({ apiKey: 'fixture', fetch: async (url, init) => {
-    expect(String(url)).toBe(`https://console.trychert.com/api/v1/${paths.shift()}`);
+    expect(String(url)).toBe(`https://console.chert.dev/api/v1/${paths.shift()}`);
     expect(init?.method).toBe('GET'); return Response.json(replies.shift());
   } });
   expect(await client.listChatMessages('opaque/id?')).toEqual({ messages: [message], has_more: true });

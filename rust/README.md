@@ -7,8 +7,8 @@ This untagged source preview is **unpublished** and retains
 Use a path dependency (`chert-sdk = { path = "../sdk/rust" }`) while reviewing.
 Requires Rust 1.88+ and, with the default `reqwest` feature, a Tokio runtime. No device installation is required for this client.
 
-**Publication hold:** the confirmed production defaults are `https://console.trychert.com`
-for iMessage and `https://facetime.trychert.com` for FaceTime, with `/api/v1` once.
+**Publication hold:** the confirmed production defaults are `https://console.chert.dev`
+for iMessage and `https://app.chert.dev` for FaceTime, with `/api/v1` once.
 Service compatibility still requires verification before publication.
 Default origins do not guarantee that every API route is enabled for your account.
 Production reaction routing has not been verified by the local test suite.

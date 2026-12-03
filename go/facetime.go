@@ -10,7 +10,7 @@ import (
 )
 
 // DefaultFaceTimeEndpoint is the independent production FaceTime control plane.
-const DefaultFaceTimeEndpoint = "https://facetime.trychert.com/api/v1"
+const DefaultFaceTimeEndpoint = "https://app.chert.dev/api/v1"
 
 // FaceTimeConfig never inherits an iMessage credential or tenant. Token may be
 // omitted for public device-login calls. ProjectID is required for project calls.

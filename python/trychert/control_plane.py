@@ -20,7 +20,7 @@ from .composition import CallVideoComposition, _composition_body, _validate_comp
 from .resources import (ProjectMembership, Integrations, CallTranscript,
                         _project_memberships, _integrations, _call_transcript)
 
-DEFAULT_FACETIME_URL = 'https://facetime.trychert.com'
+DEFAULT_FACETIME_URL = 'https://app.chert.dev'
 _UNSET = object()
 _PARTICIPANT_CODES = frozenset(('participant_failed', 'participant_outcome_unknown',
                               'participant_receipt_missing', 'participant_unavailable', 'participant_call_unavailable',

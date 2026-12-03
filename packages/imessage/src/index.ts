@@ -4,9 +4,9 @@ export type { MessageService, MessagePart, Chat, ChatMessage, ChatHistory, Creat
 export { verifyWebhook, type MessagingEvent, type StreamedMessagingEvent, type MessagingWebhookEvent, type MessagingStreamFrame, type StreamEventsOptions, type EventListOptions, type MessagingEventPage, type RecordedMessagingEvent, type WebhookSubscription, type CreateWebhookSubscription, type UpdateWebhookSubscription } from './events.js';
 
 export type ChertFetch = (input: RequestInfo | URL, init?: RequestInit) => Promise<Response>;
-export const DEFAULT_IMESSAGE_BASE_URL = 'https://console.trychert.com';
+export const DEFAULT_IMESSAGE_BASE_URL = 'https://console.chert.dev';
 export type ChertClientOptions = {
-  /** Defaults to https://console.trychert.com; overrides may include a deployment path prefix. */
+  /** Defaults to https://console.chert.dev; overrides may include a deployment path prefix. */
   baseURL?: string;
   apiKey: string;
   tenant?: string;

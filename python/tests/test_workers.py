@@ -265,7 +265,7 @@ class WorkersTransportTest(unittest.TestCase):
             plane = ChertControlPlane(token=KEY, project_id="project-a")
         self.js.respond("/api/v1/cli/whoami", payload={"data": {"user": "u"}})
         self.assertEqual(plane.whoami(), {"user": "u"})
-        self.assertEqual(self.js.calls[0][0], "https://facetime.trychert.com/api/v1/cli/whoami")
+        self.assertEqual(self.js.calls[0][0], "https://app.chert.dev/api/v1/cli/whoami")
         self.assertEqual(self.headers()["x-chert-project-id"], "project-a")
         self.js.respond("/api/v1/cli/credentials", 302, headers=[("location", "https://elsewhere.example/")])
         with self.assertRaises(ChertControlPlaneError) as moved:

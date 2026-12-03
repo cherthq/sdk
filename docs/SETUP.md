@@ -49,9 +49,9 @@ Credentials are per service and are not interchangeable.
 
 | Variable | Service | Where it comes from |
 | --- | --- | --- |
-| `CHERT_API_KEY` | iMessage | Your messaging console at https://console.trychert.com |
+| `CHERT_API_KEY` | iMessage | Your messaging console at https://console.chert.dev |
 | `CHERT_TENANT` | iMessage, optional | The same console, when your account has tenants |
-| `CHERT_FACETIME_TOKEN` | FaceTime | A project API key (`ftk_…`): sign in at https://facetime.trychert.com, open **Developer**, then **Project API keys** → **Create API key** (project owners and admins). The key is shown once. |
+| `CHERT_FACETIME_TOKEN` | FaceTime | A project API key (`ftk_…`): sign in at https://app.chert.dev, open **Developer**, then **Project API keys** → **Create API key** (project owners and admins). The key is shown once. |
 | `CHERT_PROJECT_ID` | FaceTime (required), iMessage (context only) | Your project UUID. The dashboard does not display it yet: install the agent CLI (`npm install -g @trychert/facetime@beta`), run `chert login`, then `chert whoami --json` and copy `project_id`. |
 
 Both credentials need an account with Chert. A browser is required once, to
@@ -71,11 +71,11 @@ Which credential each surface takes:
 | iMessage send, events, webhooks | `CHERT_API_KEY` (plus `CHERT_TENANT` if your account has tenants) |
 | `chert-sdk facetime status`, `whoami()` | A CLI login (`ftu_…`, from `chert login`) in `CHERT_FACETIME_TOKEN` |
 | Lines, workers, calls, assistants | A project API key (`ftk_…`) within its scopes; a CLI login can also read lines and workers |
-| Billing today | Only a signed-in browser session at https://facetime.trychert.com |
+| Billing today | Only a signed-in browser session at https://app.chert.dev |
 | Terminal billing (not available yet) | A CLI login with the `billing` scope, held by a current project owner; not a project API key |
 
 Keep these out of source control and logs. Defaults are
-`https://console.trychert.com` (iMessage) and `https://facetime.trychert.com`
+`https://console.chert.dev` (iMessage) and `https://app.chert.dev`
 (FaceTime). Override them only for self-hosting or tests, with `CHERT_BASE_URL`
 and `CHERT_FACETIME_URL`.
 
@@ -165,7 +165,7 @@ accepted the send, not that it was delivered or read.
   show an assigned shared line but does not allocate one.
 
 **Buying a plan or a line cannot be done from this guide today.** Billing needs a
-signed-in browser session: buy on the Billing page at https://facetime.trychert.com,
+signed-in browser session: buy on the Billing page at https://app.chert.dev,
 where checkout opens a Stripe-hosted page. `billingStatus()` and `createCheckout`
 accept only that browser session's token, not a project API key or a CLI login,
 and the SDK does not allocate lines. Other `chert-sdk` commands only inspect

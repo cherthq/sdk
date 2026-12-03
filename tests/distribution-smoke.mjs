@@ -46,7 +46,7 @@ import Blooio from '@cherthq/blooio-adapter';
   let requests = 0;
   const client = new ChertClient({ apiKey: 'otp-fixture', fetch: async (url, init) => {
     requests++;
-    assert.equal(String(url), 'https://console.trychert.com/api/v1/send');
+    assert.equal(String(url), 'https://console.chert.dev/api/v1/send');
     assert.deepEqual(JSON.parse(init.body), { phone: '+15555550123', body: 'Code: 190284' });
     return Response.json({ status: 'queued', message_id: 'm1', chat_id: 'c1' }, { status: 202 });
   } });
@@ -95,7 +95,7 @@ import Blooio from '@cherthq/blooio-adapter';
     media: { audio: true, video: true }, livekit_url: 'wss://room.example', participant_token: 'synthetic', remote_participant_identity: 'agent' };
   assert.equal((await client.createCall(input, 'portable-video-key')).media_status.video, 'rendered');
   await client.endCall('call', 'portable-end-key');
-  assert.deepEqual(calls.map(c => c.url), ['https://facetime.trychert.com/api/v1/calls', 'https://facetime.trychert.com/api/v1/calls/call/end']);
+  assert.deepEqual(calls.map(c => c.url), ['https://app.chert.dev/api/v1/calls', 'https://app.chert.dev/api/v1/calls/call/end']);
   assert.deepEqual(JSON.parse(calls[0].init.body), input);
   assert.deepEqual(JSON.parse(calls[1].init.body), {});
   for (const { init } of calls) {

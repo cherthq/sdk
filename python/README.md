@@ -92,8 +92,8 @@ lines = sdk.facetime.list_lines()  # whoami() needs a CLI login, not a project A
 
 This wrapper does not bind servers, provision devices, discover origins, share
 credentials, or map messaging tenants to FaceTime projects. Project selection is
-FaceTime-only. iMessage defaults to `https://console.trychert.com`; FaceTime
-defaults to `https://facetime.trychert.com`. `base_url` is an optional validated
+FaceTime-only. iMessage defaults to `https://console.chert.dev`; FaceTime
+defaults to `https://app.chert.dev`. `base_url` is an optional validated
 override for self-hosting or tests. Omission alone selects the default; explicit
 empty/invalid URLs fail instead of falling back. Existing positional
 `ChertClient(base_url, api_key, tenant)` calls are preserved; ordinary users can
@@ -127,8 +127,8 @@ The token must be `chu_` followed by 43 base64url characters and the project mus
 be a dashed UUID. Validation happens before network access. The factory makes
 one **unauthenticated** GET to the configured messaging origin's
 `/api/v1/sdk/capabilities`, with a 15-second socket timeout and 64 KiB response
-limit. Default trusted origins are `https://console.trychert.com` and
-`https://facetime.trychert.com`; overrides must be explicit HTTPS origins (or
+limit. Default trusted origins are `https://console.chert.dev` and
+`https://app.chert.dev`; overrides must be explicit HTTPS origins (or
 loopback HTTP), without paths, credentials, queries or fragments.
 
 The descriptor must advertise `contract="chert-unified"`, `contract_version=1`,
@@ -161,7 +161,7 @@ deployment is implemented, authorized, or production-ready.
 
 ## FaceTime control plane
 
-`ChertControlPlane(base_url='https://facetime.trychert.com', *, token=None, project_id=None, timeout=15.0)` exposes
+`ChertControlPlane(base_url='https://app.chert.dev', *, token=None, project_id=None, timeout=15.0)` exposes
 the FaceTime control-plane API with Python snake_case methods:
 
 | Scope | Methods |

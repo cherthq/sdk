@@ -5,7 +5,7 @@ namespace TryChert;
 /// <summary>Explicit messaging-service credentials; never reused for FaceTime.</summary>
 public sealed class IMessageOptions
 {
-    public string BaseUrl { get; init; } = "https://console.trychert.com/api/v1";
+    public string BaseUrl { get; init; } = "https://console.chert.dev/api/v1";
     public required string ApiKey { get; init; }
     public string? Tenant { get; init; }
     public TimeSpan Timeout { get; init; } = TimeSpan.FromSeconds(15);
@@ -16,7 +16,7 @@ public sealed class IMessageOptions
 /// <summary>Explicit FaceTime credentials and project; not an iMessage tenant or key.</summary>
 public sealed class FaceTimeOptions
 {
-    public string BaseUrl { get; init; } = "https://facetime.trychert.com/api/v1";
+    public string BaseUrl { get; init; } = "https://app.chert.dev/api/v1";
     public string? Token { get; init; }
     public string? ProjectId { get; init; }
     public TimeSpan Timeout { get; init; } = TimeSpan.FromSeconds(15);

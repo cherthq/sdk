@@ -35,11 +35,11 @@ func ConnectUnified(ctx context.Context, cfg UnifiedSessionConfig) (*SDK, error)
 	if ctx == nil || !unifiedTokenPattern.MatchString(cfg.AccessToken) || !uuidPattern.MatchString(cfg.ProjectID) {
 		return nil, invalid()
 	}
-	imOrigin, err := approvedUnifiedOrigin(cfg.IMessageOrigin, "https://console.trychert.com")
+	imOrigin, err := approvedUnifiedOrigin(cfg.IMessageOrigin, "https://console.chert.dev")
 	if err != nil {
 		return nil, err
 	}
-	ftOrigin, err := approvedUnifiedOrigin(cfg.FaceTimeOrigin, "https://facetime.trychert.com")
+	ftOrigin, err := approvedUnifiedOrigin(cfg.FaceTimeOrigin, "https://app.chert.dev")
 	if err != nil {
 		return nil, err
 	}

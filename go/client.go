@@ -29,7 +29,7 @@ type Config struct {
 }
 
 // DefaultIMessageEndpoint is the production messaging API, independent of FaceTime.
-const DefaultIMessageEndpoint = "https://console.trychert.com/api/v1"
+const DefaultIMessageEndpoint = "https://console.chert.dev/api/v1"
 
 func (c Config) String() string   { return "ChertConfig{redacted}" }
 func (c Config) GoString() string { return c.String() }
