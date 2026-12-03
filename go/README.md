@@ -42,8 +42,8 @@ Credentials are never inferred, exchanged, or inherited across channels.
 
 | Channel | Default endpoint | Authenticated scope |
 | --- | --- | --- |
-| iMessage | `https://console.trychert.com/api/v1` | Bearer API key; optional `X-Chert-Tenant` |
-| FaceTime | `https://facetime.trychert.com/api/v1` | Separate Bearer token; project routes require `X-Chert-Project-ID` |
+| iMessage | `https://console.chert.dev/api/v1` | Bearer API key; optional `X-Chert-Tenant` |
+| FaceTime | `https://app.chert.dev/api/v1` | Separate Bearer token; project routes require `X-Chert-Project-ID` |
 
 Use optional `EndpointOverride` only for tests, self-hosting or advanced environments.
 The legacy iMessage `BaseURL` override remains supported; setting both overrides
@@ -83,7 +83,7 @@ all six scopes: `imessage:events:read`, `imessage:webhooks:manage`,
 `facetime:calls:control`. Invalid credentials/configuration fail before discovery.
 
 Optional `IMessageOrigin` and `FaceTimeOrigin` are caller-approved origins, not API
-paths. Defaults are `https://console.trychert.com` and `https://facetime.trychert.com`.
+paths. Defaults are `https://console.chert.dev` and `https://app.chert.dev`.
 Only HTTPS or existing literal-loopback HTTP rules are accepted. Discovery cannot
 choose a new credential destination. A 404, redirect, malformed descriptor or
 contract mismatch fails closed with `unsupported_unified_backend`.

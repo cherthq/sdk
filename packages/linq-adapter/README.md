@@ -14,7 +14,7 @@ await client.chats.messages.send('existing-chert-chat-id', {
 });
 ```
 
-Use Chert IDs and credentials. The default origin is `https://console.trychert.com`;
+Use Chert IDs and credentials. The default origin is `https://console.chert.dev`;
 `chert.baseURL` is an explicit override. Vendor credentials are not forwarded.
 Retries, custom headers, streaming and unsupported query/body overrides are
 rejected. Cancellation propagates. Obtain consent before real communications.

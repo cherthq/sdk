@@ -110,7 +110,7 @@ build/test source; do not substitute a similarly named registry package.
 ## Channels and credentials
 
 - **iMessage** clients use a Chert API key and optional messaging tenant.
-  JavaScript defaults to `https://console.trychert.com` with an optional service
+  JavaScript defaults to `https://console.chert.dev` with an optional service
   URL override. A queued receipt does not mean sent, delivered or read.
 - **FaceTime control-plane** coverage differs by language. The JavaScript 0.1.0
   client inspects identity, assigned lines, workers, credentials and connectors;
@@ -219,11 +219,11 @@ standalone clients retain their explicit, separate-credential behavior.
 
 FaceTime and billing commands require `CHERT_PROJECT_ID`; each channel uses only
 its own credentials (`chert-sdk --help` lists which credential each command takes). Help, `context` and `adopt` need neither. iMessage uses `CHERT_API_KEY`
-and optional `CHERT_TENANT`, defaulting to `https://console.trychert.com`.
+and optional `CHERT_TENANT`, defaulting to `https://console.chert.dev`.
 `CHERT_BASE_URL` optionally overrides it: root origins get `/api/v1`, while
 explicit deployment prefixes (including `/api/v1`) are preserved without duplication.
 FaceTime uses `CHERT_FACETIME_TOKEN` and defaults to
-`https://facetime.trychert.com`. `CHERT_FACETIME_URL` is an optional origin-only
+`https://app.chert.dev`. `CHERT_FACETIME_URL` is an optional origin-only
 override; `/api/v1` is composed once by the client.
 
 Defaults apply only when a URL option is omitted/undefined. Explicit empty or
@@ -633,8 +633,8 @@ sdk = Chert(
 # Either channel can be omitted. Legacy `from chert import ChertClient` still works.
 ```
 
-Python defaults to `https://console.trychert.com` for iMessage and
-`https://facetime.trychert.com` for FaceTime; explicit `base_url` overrides remain
+Python defaults to `https://console.chert.dev` for iMessage and
+`https://app.chert.dev` for FaceTime; explicit `base_url` overrides remain
 available for tests/self-hosting. **Published 0.2.3 on PyPI:** default origins
 and offline tests do not establish live service compatibility. Strict text,
 default-origin reactions, and billing availability require separate verification.
@@ -665,7 +665,7 @@ server binding is inferred. See the [Rust guide](rust/README.md) for the unified
 example and API limits. `publish = false` remains enforced: this is not a
 crates.io installation command, and call snapshots do not prove connection.
 
-URLs default to `https://console.trychert.com` and `https://facetime.trychert.com`,
+URLs default to `https://console.chert.dev` and `https://app.chert.dev`,
 with `/api/v1` once. Explicit `base_url` overrides support tests/self-hosting;
 empty or invalid values reject. **Rust publication hold:** production feature
 availability, including default-origin reactions, requires separate verification.
@@ -692,8 +692,8 @@ inventory, login, connectors and billing status/actions. Billing requires a
 signed-in user token and project UUID; messaging and FaceTime credentials remain
 independent. This is an HTTP client, not a media runtime or server implementation.
 
-Defaults are `https://console.trychert.com/api/v1` and
-`https://facetime.trychert.com/api/v1`; explicit validated overrides preserve
+Defaults are `https://console.chert.dev/api/v1` and
+`https://app.chert.dev/api/v1`; explicit validated overrides preserve
 custom prefixes. **Unpublished source preview:** default origins and offline
 tests do not establish live feature availability, including reactions and billing.
 No fallback or automatic retries are performed. Run
@@ -714,8 +714,8 @@ trychert::Client sdk({
 // auto lines = sdk.facetime.list_lines(); // Explicit read-only request.
 ```
 
-Omitted URLs default to `https://console.trychert.com` (iMessage) and
-`https://facetime.trychert.com` (FaceTime), using `/api/v1` exactly once.
+Omitted URLs default to `https://console.chert.dev` (iMessage) and
+`https://app.chert.dev` (FaceTime), using `/api/v1` exactly once.
 Explicit validated overrides remain available for self-hosting and tests.
 **C++ publication hold:** production feature availability, including default-origin
 reactions, requires separate verification. This is an untagged source

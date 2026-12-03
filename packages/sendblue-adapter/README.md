@@ -13,7 +13,7 @@ await client.messages.send({
 });
 ```
 
-The default origin is `https://console.trychert.com`; `chert.baseURL` overrides
+The default origin is `https://console.chert.dev`; `chert.baseURL` overrides
 it explicitly. Chert credentials and IDs are required. Vendor credentials are
 not forwarded. Automatic retries and unsupported request overrides reject;
 cancellation propagates. Obtain consent before real communications.

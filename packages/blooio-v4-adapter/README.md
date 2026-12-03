@@ -12,7 +12,7 @@ const response = await fetch('https://api.blooio.com/v4/messages', {
 });
 ```
 
-Chert defaults to `https://console.trychert.com`; `chert.baseURL` is an optional
+Chert defaults to `https://console.chert.dev`; `chert.baseURL` is an optional
 explicit override. Vendor credentials are never forwarded. Use actual Chert IDs,
 not vendor-prefixed IDs. Obtain consent before real communications.
 

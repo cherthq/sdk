@@ -20,8 +20,8 @@ auto result = client.request("/messages/your-recorded-message-id");
 // Read actual returned lifecycle evidence; an accepted send is not delivery.
 ```
 
-Omitted `base_url` selects `https://console.trychert.com` for iMessage and
-`https://facetime.trychert.com` for FaceTime. Root origins receive `/api/v1`
+Omitted `base_url` selects `https://console.chert.dev` for iMessage and
+`https://app.chert.dev` for FaceTime. Root origins receive `/api/v1`
 exactly once, never `/api`. To use a test or self-hosted server, set `.base_url`
 before `.api_key` in the designated initializer. Explicit prefixes are preserved;
 empty/invalid overrides reject rather than falling back. Constructors are offline.
