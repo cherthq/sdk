@@ -2,7 +2,7 @@ import { expect, test } from 'bun:test';
 import { ChertSDK, UNIFIED_CONTRACT, UNIFIED_SCOPES, UnsupportedUnifiedBackend } from './index';
 
 const token = 'chu_' + 'a'.repeat(43), project = '11000000-0000-4000-8000-000000000001';
-const descriptor = (imessage = 'https://console.trychert.com', facetime = 'https://facetime.trychert.com') => ({
+const descriptor = (imessage = 'https://console.chert.dev', facetime = 'https://app.chert.dev') => ({
   data: { contract: 'chert-unified', contract_version: 1,
     auth: { scheme: 'Bearer', token_prefix: 'chu_', audience: 'chert.unified-api:v1', login_url: facetime + '/api/v1/cli/logins' },
     services: { imessage: { base_url: imessage + '/api/v1' }, facetime: { base_url: facetime + '/api/v1' } }, scopes: [...UNIFIED_SCOPES] }, request_id: 'fixture',
@@ -42,7 +42,7 @@ test('unified discovery precedes credentials and one session authorizes both cha
   await expect(sdk.imessage.listEvents()).rejects.toBeInstanceOf(UnsupportedUnifiedBackend);
   await expect(sdk.imessage.streamEvents().next()).rejects.toBeInstanceOf(UnsupportedUnifiedBackend);
   await expect(sdk.facetime.getCall('call')).rejects.toMatchObject({ status: 426, code: 'unsupported_unified_backend' });
-  expect(requests[0]!.url).toBe('https://console.trychert.com/api/v1/sdk/capabilities');
+  expect(requests[0]!.url).toBe('https://console.chert.dev/api/v1/sdk/capabilities');
 });
 
 test('old, malformed, foreign-origin and incomplete capabilities never receive the token', async () => {

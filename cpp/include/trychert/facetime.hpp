@@ -7,7 +7,7 @@
 
 namespace trychert {
 struct FaceTimeOptions {
-    std::string base_url = "https://facetime.trychert.com";
+    std::string base_url = "https://app.chert.dev";
     std::string api_key;
     std::string project_id;
     std::chrono::milliseconds timeout = std::chrono::seconds(15);

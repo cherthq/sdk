@@ -7,8 +7,8 @@ struct Options { IMessageOptions imessage; FaceTimeOptions facetime; };
 struct UnifiedSessionOptions {
     std::string access_token;
     std::string project_id;
-    std::string imessage_base_url = "https://console.trychert.com";
-    std::string facetime_base_url = "https://facetime.trychert.com";
+    std::string imessage_base_url = "https://console.chert.dev";
+    std::string facetime_base_url = "https://app.chert.dev";
 };
 class Client final {
 public:

@@ -175,8 +175,8 @@ class UnifiedTests(unittest.TestCase):
             self.assertEqual(sdk.facetime.whoami(), {'ok': True})
             self.assertEqual(ChertControlPlane('https://selfhost.example/', token=SECRET, project_id='project-only').billing_status(), {'ok': True})
         self.assertEqual([request.full_url for request in requests], [
-            'https://facetime.trychert.com/api/v1/billing',
-            'https://facetime.trychert.com/api/v1/cli/whoami',
+            'https://app.chert.dev/api/v1/billing',
+            'https://app.chert.dev/api/v1/cli/whoami',
             'https://selfhost.example/api/v1/billing',
         ])
         self.assertEqual(requests[0].get_header('Authorization'), 'Bearer ' + SECRET)
@@ -202,12 +202,12 @@ class UnifiedTests(unittest.TestCase):
                 self.assertEqual(ChertClient(base, MESSAGE_SECRET).request('/whoami'), {'ok': True})
             self.assertEqual(ChertClient(api_key=MESSAGE_SECRET).request('/whoami'), {'ok': True})
         self.assertEqual([request.full_url for request in requests], [
-            'https://console.trychert.com/api/v1/whoami',
+            'https://console.chert.dev/api/v1/whoami',
             'https://selfhost.example/api/v1/whoami',
             'https://selfhost.example/api/v1/whoami',
             'https://selfhost.example/api/v1/whoami',
             'https://selfhost.example/custom/whoami',
-            'https://console.trychert.com/api/v1/whoami',
+            'https://console.chert.dev/api/v1/whoami',
         ])
         for request in requests:
             self.assertEqual(request.get_header('Authorization'), 'Bearer ' + MESSAGE_SECRET)

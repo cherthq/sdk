@@ -24,7 +24,7 @@ func TestProductionDefaultAndExplicitOverride(t *testing.T) {
 	t.Setenv("CHERT_BASE_URL", "http://untrusted.invalid")
 	t.Setenv("CHERT_API_KEY", "ambient-secret")
 	c, err := NewClient(Config{APIKey: "explicit-secret"})
-	if err != nil || c.base != "https://console.trychert.com/api/v1" || c.key != "explicit-secret" {
+	if err != nil || c.base != "https://console.chert.dev/api/v1" || c.key != "explicit-secret" {
 		t.Fatalf("default: %v", err)
 	}
 	if _, err = NewClient(Config{}); err == nil {

@@ -32,8 +32,8 @@ function serviceOrigin(value: string): string {
 }
 
 async function unifiedTransport(options: Pick<UnifiedSessionOptions, 'imessageBaseURL' | 'facetimeBaseURL' | 'fetch'>) {
-  const imessage = serviceOrigin(options.imessageBaseURL === undefined ? 'https://console.trychert.com' : options.imessageBaseURL);
-  const facetime = serviceOrigin(options.facetimeBaseURL === undefined ? 'https://facetime.trychert.com' : options.facetimeBaseURL);
+  const imessage = serviceOrigin(options.imessageBaseURL === undefined ? 'https://console.chert.dev' : options.imessageBaseURL);
+  const facetime = serviceOrigin(options.facetimeBaseURL === undefined ? 'https://app.chert.dev' : options.facetimeBaseURL);
   const fetcher = options.fetch ?? globalThis.fetch;
   let response: Response;
   let envelope: any;

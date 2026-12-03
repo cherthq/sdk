@@ -12,7 +12,7 @@ const body = { phone: '+61412345678', body: 'hello' };
 
 test('provider adapters use the messaging default for requests and owned media', async () => {
   for (const baseURL of [undefined, 'https://override.test']) {
-    const origin = baseURL ?? 'https://console.trychert.com';
+    const origin = baseURL ?? 'https://console.chert.dev';
     const requests: Request[] = [];
     const id = 'a'.repeat(48), message = 'b'.repeat(32), chat = '11000000-0000-4000-8000-000000000001';
     const expires = Math.floor(Date.now() / 1000) + 3600;
@@ -46,7 +46,7 @@ test('canonical defaults keep channel credentials isolated and refuse redirects'
   const sdk = new ChertSDK({ projectId: 'project', imessage: { apiKey: 'message-key', tenant: 'tenant', fetch: fetcher }, facetime: { token: 'face-token', fetch: fetcher as typeof fetch } });
   await sdk.imessage.sendText(body);
   await sdk.facetime.whoami();
-  expect(requests.map(r => r.url)).toEqual(['https://console.trychert.com/api/v1/send', 'https://facetime.trychert.com/api/v1/cli/whoami']);
+  expect(requests.map(r => r.url)).toEqual(['https://console.chert.dev/api/v1/send', 'https://app.chert.dev/api/v1/cli/whoami']);
   const [message, face] = requests.map(r => new Headers(r.init.headers));
   expect(message!.get('Authorization')).toBe('Bearer message-key');
   expect(message!.get('x-chert-tenant')).toBe('tenant');
@@ -58,7 +58,7 @@ test('canonical defaults keep channel credentials isolated and refuse redirects'
 });
 
 test('messaging overrides preserve root, trailing slash and deployment prefixes', async () => {
-  for (const [baseURL, prefix] of [[undefined, 'https://console.trychert.com/api/v1'], ['https://override.test', 'https://override.test/api/v1'], ['https://override.test/', 'https://override.test/api/v1'], ['https://override.test/api/v1/', 'https://override.test/api/v1'], ['https://override.test/deployment/', 'https://override.test/deployment']]) {
+  for (const [baseURL, prefix] of [[undefined, 'https://console.chert.dev/api/v1'], ['https://override.test', 'https://override.test/api/v1'], ['https://override.test/', 'https://override.test/api/v1'], ['https://override.test/api/v1/', 'https://override.test/api/v1'], ['https://override.test/deployment/', 'https://override.test/deployment']]) {
     let requested = '';
     const client = new ChertClient({ baseURL, apiKey: 'fixture', fetch: async url => { requested = String(url); return Response.json(receipt, { status: 202 }); } });
     await client.sendText(body);
@@ -94,7 +94,7 @@ test('CLI defaults and explicit overrides use only selected channel credentials'
       expect(await child.exited).toBe(override === '' ? 1 : 0);
       if (override === '') { expect(output).toBe(''); continue; }
       const request = JSON.parse(output.split('\n')[0]!);
-      const origin = override ?? (channel === 'imessage' ? 'https://console.trychert.com' : 'https://facetime.trychert.com');
+      const origin = override ?? (channel === 'imessage' ? 'https://console.chert.dev' : 'https://app.chert.dev');
       expect(request.intercepted).toBe(`${origin}/api/v1/${channel === 'imessage' ? 'send' : 'cli/whoami'}`);
       expect(request.headers.authorization).toBe('Bearer selected-secret');
       expect(request.headers['x-chert-project-id']).toBe(channel === 'facetime' ? 'project' : undefined);

@@ -19,7 +19,7 @@ test('Better Auth hook sends once through the strict public send route for every
     const plugin = phoneNumber({ sendOTP }); // Compile against the real extension point.
     if (!plugin.options) throw new Error('Missing plugin options');
     await plugin.options.sendOTP(otp);
-    expect(requests).toEqual([{ url: 'https://console.trychert.com/api/v1/send', body: { phone: otp.phoneNumber, body: formatMessage(otp) } }]);
+    expect(requests).toEqual([{ url: 'https://console.chert.dev/api/v1/send', body: { phone: otp.phoneNumber, body: formatMessage(otp) } }]);
   }
 });
 

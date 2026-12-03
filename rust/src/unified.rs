@@ -34,7 +34,7 @@ pub struct FaceTimeConfig<'a> {
 }
 impl<'a> IMessageConfig<'a> {
     /// Official origin. Strict-send deployment verification remains a release prerequisite.
-    pub const DEFAULT_BASE_URL: &'static str = "https://console.trychert.com";
+    pub const DEFAULT_BASE_URL: &'static str = "https://console.chert.dev";
 
     /// Uses the official origin and default limits. Set `base_url` to override explicitly.
     /// Configuration is validated by the client constructor; no network I/O occurs here.
@@ -49,7 +49,7 @@ impl<'a> IMessageConfig<'a> {
 }
 impl<'a> FaceTimeConfig<'a> {
     /// Official origin; the transport appends `/api/v1` exactly once.
-    pub const DEFAULT_BASE_URL: &'static str = "https://facetime.trychert.com";
+    pub const DEFAULT_BASE_URL: &'static str = "https://app.chert.dev";
 
     /// Uses the official origin and default limits. Set `base_url` to override explicitly.
     /// Configuration is validated by the client constructor; no network I/O occurs here.

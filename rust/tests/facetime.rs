@@ -134,8 +134,8 @@ fn create() -> CreateCall {
 fn official_defaults_require_no_url_and_invalid_overrides_never_fall_back() {
     let im = IMessageConfig::new("im-secret");
     let ft = FaceTimeConfig::new("ft-secret", "project-ft");
-    assert_eq!(im.base_url, "https://console.trychert.com");
-    assert_eq!(ft.base_url, "https://facetime.trychert.com");
+    assert_eq!(im.base_url, "https://console.chert.dev");
+    assert_eq!(ft.base_url, "https://app.chert.dev");
     assert!(ChertSdk::new(Some(im), Some(ft)).is_ok());
     for base_url in [
         "",

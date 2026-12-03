@@ -35,7 +35,7 @@ struct ReactionReceipt {
     std::string status;
 };
 struct IMessageOptions {
-    std::string base_url = "https://console.trychert.com";
+    std::string base_url = "https://console.chert.dev";
     std::string api_key;
     std::optional<std::string> tenant = std::nullopt;
     std::chrono::milliseconds timeout = std::chrono::seconds(15);

@@ -8,8 +8,8 @@ public sealed class UnifiedSessionOptions
 {
     public required string AccessToken { get; init; }
     public required string ProjectId { get; init; }
-    public string IMessageBaseUrl { get; init; } = "https://console.trychert.com";
-    public string FaceTimeBaseUrl { get; init; } = "https://facetime.trychert.com";
+    public string IMessageBaseUrl { get; init; } = "https://console.chert.dev";
+    public string FaceTimeBaseUrl { get; init; } = "https://app.chert.dev";
     public TimeSpan Timeout { get; init; } = TimeSpan.FromSeconds(15);
     public override string ToString() => "UnifiedSessionOptions { redacted }";
 }

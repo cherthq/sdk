@@ -28,8 +28,8 @@ int main(int argc, char** argv) {
         check(argc == 3);
         const trychert::IMessageOptions im_defaults{.api_key = "im-secret", .tenant = "im-tenant"};
         const trychert::FaceTimeOptions ft_defaults{.api_key = "ft-secret", .project_id = project};
-        check(im_defaults.base_url == "https://console.trychert.com");
-        check(ft_defaults.base_url == "https://facetime.trychert.com");
+        check(im_defaults.base_url == "https://console.chert.dev");
+        check(ft_defaults.base_url == "https://app.chert.dev");
         // Construction with omitted URLs is offline; do not contact production.
         const trychert::Client defaults({im_defaults, ft_defaults});
         const std::string im_origin(argv[1]), ft_origin(argv[2]);

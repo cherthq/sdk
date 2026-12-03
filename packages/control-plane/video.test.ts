@@ -82,7 +82,7 @@ test('video requests use the canonical default once and preserve explicit origin
       seen = String(url); expect(init?.redirect).toBe('error'); return Response.json({ data: {} });
     }) as typeof fetch });
     await client.createCall(byor, 'stable-video-key');
-    expect(seen).toBe(`${baseUrl ? 'https://override.example' : 'https://facetime.trychert.com'}/api/v1/calls`);
+    expect(seen).toBe(`${baseUrl ? 'https://override.example' : 'https://app.chert.dev'}/api/v1/calls`);
   }
 });
 
@@ -98,8 +98,8 @@ test('media sessions: strict request, validated grant and stable error codes wit
   expect(await client.createMediaSession('call', { direction: 'publish' })).toEqual(grant as never);
   await client.createMediaSession('call', { direction: 'publish', codecs: ['vp8', 'h264'] });
   expect(seen.map(s => [s.url, s.body])).toEqual([
-    ['https://facetime.trychert.com/api/v1/calls/call/media-sessions', { direction: 'publish' }],
-    ['https://facetime.trychert.com/api/v1/calls/call/media-sessions', { direction: 'publish', codecs: ['vp8', 'h264'] }]]);
+    ['https://app.chert.dev/api/v1/calls/call/media-sessions', { direction: 'publish' }],
+    ['https://app.chert.dev/api/v1/calls/call/media-sessions', { direction: 'publish', codecs: ['vp8', 'h264'] }]]);
   for (const bad of [{ direction: 'both' }, { direction: 'publish', codecs: [] }, { direction: 'publish', codecs: ['av1'] }, { direction: 'publish', codecs: ['h264', 'h264'] }])
     await expect(client.createMediaSession('call', bad as never)).rejects.toBeInstanceOf(TypeError);
   // A returned codec the caller did not request is a contract violation.

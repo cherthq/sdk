@@ -4,6 +4,11 @@
 
 ### Changed
 
+- **Default API addresses are now app.chert.dev and console.chert.dev; the
+  trychert.com addresses keep working.** Every language client now defaults to
+  `https://console.chert.dev` for iMessage and `https://app.chert.dev` for
+  FaceTime, with the same `/api/v1` paths. A base URL that you set yourself is
+  used unchanged.
 - **The SDK installs no provider SDK and no TypeScript.** `sendblue`,
   `@linqapp/sdk` and `@blooio/sdk` are optional peer dependencies, and
   `typescript` is no longer a dependency. A plain install is one package.

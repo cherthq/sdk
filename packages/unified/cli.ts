@@ -31,8 +31,8 @@ Credentials by surface (service-specific, not interchangeable):
   facetime lines, workers  CHERT_FACETIME_TOKEN = project API key (ftk_) or CLI login
   billing (not available)  CHERT_FACETIME_TOKEN = CLI login with the billing scope,
                            held by a current project owner; not a project API key
-iMessage defaults to https://console.trychert.com; CHERT_BASE_URL optionally overrides it.
-FaceTime defaults to https://facetime.trychert.com; CHERT_FACETIME_URL optionally
+iMessage defaults to https://console.chert.dev; CHERT_BASE_URL optionally overrides it.
+FaceTime defaults to https://app.chert.dev; CHERT_FACETIME_URL optionally
 overrides the origin.
 FaceTime commands inspect existing access/lines; no calls, media relay,
 concierge onboarding or automatic shared-line allocation is implemented.
@@ -133,8 +133,8 @@ async function context(env: NodeJS.ProcessEnv, offline: boolean) {
   return {
     projectId, channels: ['imessage', 'facetime'], credentials: 'service-specific', sdk: { package: '@trychert/sdk', version: SDK_VERSION },
     configured: {
-      imessage: { CHERT_API_KEY: set('CHERT_API_KEY'), CHERT_TENANT: set('CHERT_TENANT'), origin: safeOrigin(env.CHERT_BASE_URL, 'https://console.trychert.com') },
-      facetime: { CHERT_FACETIME_TOKEN: set('CHERT_FACETIME_TOKEN'), origin: safeOrigin(env.CHERT_FACETIME_URL, 'https://facetime.trychert.com') },
+      imessage: { CHERT_API_KEY: set('CHERT_API_KEY'), CHERT_TENANT: set('CHERT_TENANT'), origin: safeOrigin(env.CHERT_BASE_URL, 'https://console.chert.dev') },
+      facetime: { CHERT_FACETIME_TOKEN: set('CHERT_FACETIME_TOKEN'), origin: safeOrigin(env.CHERT_FACETIME_URL, 'https://app.chert.dev') },
     },
     missing: ['CHERT_PROJECT_ID', 'CHERT_API_KEY', 'CHERT_FACETIME_TOKEN'].filter(name => !set(name)),
     account: { facetime: offline ? 'skipped' : facetimeAccount ?? 'not_configured', imessage: 'not_inspected' },

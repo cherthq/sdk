@@ -205,7 +205,7 @@ func TestUnifiedCredentialIsolationAndDefaults(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if sdk.IMessage.base != DefaultIMessageEndpoint || sdk.FaceTime.transport.base != "https://facetime.trychert.com/api/v1" || sdk.IMessage.project != "" || sdk.FaceTime.transport.tenant != "" || sdk.IMessage.key == sdk.FaceTime.transport.key {
+	if sdk.IMessage.base != DefaultIMessageEndpoint || sdk.FaceTime.transport.base != "https://app.chert.dev/api/v1" || sdk.IMessage.project != "" || sdk.FaceTime.transport.tenant != "" || sdk.IMessage.key == sdk.FaceTime.transport.key {
 		t.Fatal("cross-channel configuration")
 	}
 	for _, cfg := range []SDKConfig{{IMessage: &Config{APIKey: "key"}}, {FaceTime: &FaceTimeConfig{}}} {
