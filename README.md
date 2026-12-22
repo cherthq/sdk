@@ -168,7 +168,8 @@ const lines = await sdk.facetime.listLines(); // Existing assignments; no provis
 The default export remains the iMessage `ChertClient`. Explicit subpaths include
 `imessage`, `facetime`, `control-plane`, `adopt`, and each provider adapter:
 `linq`, `sendblue`, `blooio`, `blooio-v4`, `loopmessage`, `missblue`,
-`texting-blue`, `contiguity`, `bluereacher`, `jared` (append `-adapter`).
+`texting-blue`, `contiguity`, `bluereacher`, `jared` (append `-adapter`). For
+apps on `spectrum-ts`, use the provider at `@trychert/sdk/spectrum`.
 
 ```ts
 import ChertClient from '@trychert/sdk';

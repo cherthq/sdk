@@ -2,6 +2,13 @@
 
 ## Unreleased (npm)
 
+### Added
+
+- **`@trychert/sdk/spectrum`, an iMessage provider for apps on `spectrum-ts`.**
+  An app changes one import and its key, and runs on Chert lines. `spectrum-ts`
+  and `zod` are optional peer dependencies. See
+  [the guide](packages/spectrum/README.md).
+
 ### Changed
 
 - **Default API addresses are now app.chert.dev and console.chert.dev; the

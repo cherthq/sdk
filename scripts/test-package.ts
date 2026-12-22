@@ -19,7 +19,7 @@ try {
   await run(['bun', 'install', '--ignore-scripts']);
   const installed = join(temporary, 'node_modules/@trychert/sdk');
   // A plain install brings no provider SDK and no TypeScript compiler, and the core still works.
-  const optional = ['sendblue', '@linqapp/sdk', '@blooio/sdk', 'typescript'];
+  const optional = ['sendblue', '@linqapp/sdk', '@blooio/sdk', 'spectrum-ts', 'zod', 'typescript'];
   for (const name of optional) assert.ok(!existsSync(join(temporary, 'node_modules', name)), `${name} installed with the SDK`);
   writeFileSync(join(temporary, 'lean.mjs'), `
 import assert from 'node:assert/strict';
@@ -164,8 +164,22 @@ console.log('All portable unified exports loaded without workspace packages.');
   const shipped = JSON.parse(context.stdout.toString());
   assert.equal(shipped.sdk.version, manifest.version);
   assert.equal(realpathSync(shipped.docs.llmsFile), realpathSync(join(installed, 'llms.txt')));
+  writeFileSync(join(temporary, 'spectrum.ts'), `
+import {Spectrum} from 'spectrum-ts';
+import {effect, imessage} from '@trychert/sdk/spectrum';
+export async function run() {
+  const app = await Spectrum({providers: [imessage.config({projectId: 'project', apiKey: 'ftk_example'})]});
+  const im = imessage(app), space = await im.space.create(await im.user('+12025550199'), {phone: '+12025550100'});
+  const phone: string = space.phone;
+  await space.send(effect('Hi', imessage.effect.message.confetti));
+  for await (const [, message] of im.messages) { const address: string | undefined = message.sender?.address, part: number | undefined = message.partIndex; void [address, part]; }
+  // @ts-expect-error A project secret of another provider is not a setting of this one.
+  imessage.config({projectSecret: 'secret'});
+  return phone;
+}
+`);
   // Resolve every shipped declaration using both supported TS resolution modes.
-  writeFileSync(join(temporary, 'consumer.ts'), subpaths.map((path, i) => `import * as api${i} from '${specifier(path)}';\nvoid api${i};`).join('\n') + `
+  writeFileSync(join(temporary, 'consumer.ts'), subpaths.filter(path => path !== './spectrum').map((path, i) => `import * as api${i} from '${specifier(path)}';\nvoid api${i};`).join('\n') + `
 import {ChertClient, verifyWebhook, type MessagingStreamFrame, type MessagingEventPage} from '@trychert/sdk';
 import {type ProjectMembership, type CallTranscript, type Integration, type CreateChatResult, type ChatHistory, type MessageLookup} from '@trychert/sdk';
 async function resources(client: ChertClient, control: import('@trychert/sdk').ChertControlPlane) {
@@ -266,6 +280,8 @@ void example; void invalid; void audioOnly; void managedVideo; void noAudio; voi
 `);
   for (const [module, resolution] of [['NodeNext', 'NodeNext'], ['ESNext', 'bundler']]) {
     await run(['bun', 'x', '--no-install', 'tsc', '--noEmit', '--strict', '--target', 'ES2022', '--module', module, '--moduleResolution', resolution, '--types', 'bun', 'consumer.ts']);
+    // The declarations of spectrum-ts pass only with skipLibCheck, in each app that uses it.
+    await run(['bun', 'x', '--no-install', 'tsc', '--noEmit', '--strict', '--skipLibCheck', '--target', 'ES2022', '--module', module, '--moduleResolution', resolution, '--types', 'bun', 'spectrum.ts']);
   }
   console.log('Isolated archive installation, exports, behavior, CLI and declaration checks passed.');
 } finally {

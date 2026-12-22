@@ -42,6 +42,7 @@
     "./contiguity-adapter": { "types": "./dist/contiguity-adapter/index.d.ts", "import": "./dist/contiguity-adapter/index.js" },
     "./bluereacher-adapter": { "types": "./dist/bluereacher-adapter/index.d.ts", "import": "./dist/bluereacher-adapter/index.js" },
     "./jared-adapter": { "types": "./dist/jared-adapter/index.d.ts", "import": "./dist/jared-adapter/index.js" },
+    "./spectrum": { "types": "./dist/spectrum/index.d.ts", "import": "./dist/spectrum/index.js" },
     "./package.json": "./package.json"
   },
   "workspaces": [
@@ -60,6 +61,9 @@
     "@blooio/sdk": "0.0.2",
     "@linqapp/sdk": "0.78.0",
     "sendblue": "3.20.1",
+    "spectrum-ts": "12.18.0",
+    "zod": "4.6.7",
+    "@cherthq/spectrum": "workspace:*",
     "typescript": "5.9.2",
     "@cherthq/better-auth": "workspace:*",
     "better-auth": "1.7.14",
@@ -83,12 +87,16 @@
   "peerDependencies": {
     "@blooio/sdk": "*",
     "@linqapp/sdk": "*",
-    "sendblue": "*"
+    "sendblue": "*",
+    "spectrum-ts": "^12.18.0",
+    "zod": "^4.0.0"
   },
   "peerDependenciesMeta": {
     "@blooio/sdk": { "optional": true },
     "@linqapp/sdk": { "optional": true },
-    "sendblue": { "optional": true }
+    "sendblue": { "optional": true },
+    "spectrum-ts": { "optional": true },
+    "zod": { "optional": true }
   },
   "license": "MIT",
   "repository": {
