@@ -8,6 +8,7 @@ Unsupported operations reject rather than silently changing their meaning.
 | --- | --- | --- |
 | Linq 0.78 | Existing-chat text/single uploaded attachment, typing, mark-read acknowledgement, conditional history, attachment registration/retrieval, standard reactions, local signature verification | [Linq](packages/linq-adapter/README.md) |
 | Sendblue 3.20 | Explicit-sender text, typing, recorded status/history, one HTTPS image; separate HTTP reaction subset | [Sendblue](packages/sendblue-adapter/README.md) |
+| Spectrum 12.18 | iMessage provider: messages, files, groups, reactions, edit, typing and read; no webhooks, effects or polls | [Spectrum](packages/spectrum/README.md) |
 | Blooio SDK 0.0.2 | Recipient-only text, recorded status/retrieval, active identity flag | [Legacy Blooio](packages/blooio-adapter/README.md) |
 | Blooio HTTP v4 | Direct/existing-chat text, one image in an existing chat, recorded history, assigned line/contact lookup, existing qualified webhook management | [Blooio v4](packages/blooio-v4-adapter/README.md) |
 | LoopMessage | Explicit iMessage plaintext and recorded status | [LoopMessage](packages/loopmessage-adapter/README.md) |

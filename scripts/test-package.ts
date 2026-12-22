@@ -19,7 +19,7 @@ try {
   await run(['bun', 'install', '--ignore-scripts']);
   const installed = join(temporary, 'node_modules/@trychert/sdk');
   // A plain install brings no provider SDK and no TypeScript compiler, and the core still works.
-  const optional = ['sendblue', '@linqapp/sdk', '@blooio/sdk', 'typescript'];
+  const optional = ['sendblue', '@linqapp/sdk', '@blooio/sdk', 'spectrum-ts', 'zod', 'typescript'];
   for (const name of optional) assert.ok(!existsSync(join(temporary, 'node_modules', name)), `${name} installed with the SDK`);
   writeFileSync(join(temporary, 'lean.mjs'), `
 import assert from 'node:assert/strict';
