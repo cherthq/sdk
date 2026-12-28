@@ -159,4 +159,3 @@ Each FaceTime line handles one active call by default. Several teams can reuse o
 ## Ending and cleanup
 
 Either party may hang up. To request an end through the API, send `POST /api/v1/calls/{id}/end` with project authentication. Chert releases the bridge and scrubs its stored room credentials during terminal cleanup. Call records and operational events can remain; token expiry does not mean all records disappear. Your service owns cleanup of its agent, dispatch, and room.
-
