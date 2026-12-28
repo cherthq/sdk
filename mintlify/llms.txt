@@ -63,6 +63,7 @@
 - [Typing indicator](https://docs.chert.dev/api/chats/typing): `POST /api/v1/chats/{id}/typing`, one-to-one chats only.
 - [Attachments](https://docs.chert.dev/api/attachments): Upload, then send a `media` part.
 - [Phone numbers](https://docs.chert.dev/api/phone-numbers): Sender numbers available to your tenant. `GET /api/v1/phone-numbers/{id}` gives the health, the counts and the limits of one line.
+- [Name and photo of your line](https://docs.chert.dev/api/contact-sharing/name-and-photo): Read and change the name and photo that people see for a Dedicated line.
 - [Webhook subscriptions](https://docs.chert.dev/api/webhook-subscriptions): Create, list, update, and delete webhook endpoints.
 - [Receiving replies](https://docs.chert.dev/api/receiving-replies): `message.received`, signatures, retries, SSE.
 - [Events](https://docs.chert.dev/api/events): Polling, streaming, replay, and dev inbox.

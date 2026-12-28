@@ -1,0 +1,104 @@
+---
+title: "Set your line's name and photo"
+sidebarTitle: "Name and photo"
+description: "Read and change the name and photo that people see for your phone line in Messages."
+icon: "circle-user"
+---
+
+Give your own phone line a name and a photo. When the line shares them with a person, their iPhone can show
+them in place of the number.
+
+This works on a Dedicated line that lists `name_and_photo` in its
+[`capabilities`](/api/phone-numbers#fields). Many customers use one Shared line, so its name and photo can't be changed.
+
+## Change the name and photo
+
+`PUT /api/v1/phone-numbers/{id}/profile`
+
+`{id}` is the `phone_line_id` from [`GET /api/v1/phone-numbers`](/api/phone-numbers).
+
+```bash
+printf '{"first_name":"Ada","last_name":"Line","photo_base64":"%s"}' \
+  "$(base64 < photo.jpg | tr -d '\n')" > profile.json
+
+curl -X PUT https://console.chert.dev/api/v1/phone-numbers/$PHONE_LINE_ID/profile \
+  -H "Authorization: Bearer $CHERT_SIGNING_SECRET" \
+  -H "Content-Type: application/json" \
+  -H "Idempotency-Key: name-photo-1" \
+  --data @profile.json
+```
+
+| Field | Meaning |
+|---|---|
+| `first_name` | 1 to 100 characters. A line with no name yet needs it. |
+| `last_name` | Up to 100 characters. Send `""` to remove it. |
+| `photo_base64` | A still JPEG or PNG in base64, at most 700 KB. Each side has 128 to 4096 pixels. Use a square photo with the subject in the center, because an iPhone shows it in a circle. |
+
+Send at least one field. A field that you leave out keeps its value.
+
+The answer is `202` with `status: "accepted"`: the line has the change, and Apple does not have it yet. The answer is `200`
+with `status: "published"` when the line already shows exactly this name and photo.
+
+```json
+{
+  "phone_line_id": "2a4b6c8d-0e1f-4a3b-8c5d-7e9f1a2b3c4d",
+  "phone_number": "+15555550100",
+  "status": "accepted",
+  "first_name": "Ada",
+  "last_name": "Line",
+  "has_photo": true,
+  "published": false,
+  "replayed": false,
+  "requested_at": "2026-12-23T10:00:00Z",
+  "finished_at": null,
+  "reason": null
+}
+```
+
+## Check that Apple has it
+
+`GET /api/v1/phone-numbers/{id}/profile`
+
+Apple usually has a change in about 10 seconds. Read the profile every 5 seconds until `status` is `published` or `failed`.
+
+| `status` | Meaning |
+|---|---|
+| `none` | The line has no name and photo yet. |
+| `accepted` | The line has the change. Apple has not confirmed it. |
+| `published` | Apple has this name and photo. |
+| `failed` | Apple did not publish the change. `reason` says why. Try again with a new `Idempotency-Key`. |
+
+`can_change` is `false` when the line can't change its name and photo now.
+
+## Show it to people
+
+A change does not go to anyone by itself. After `status` is `published`, share it in each chat:
+
+```bash
+curl -X POST https://console.chert.dev/api/v1/chats/$CHAT_ID/share-contact-info \
+  -H "Authorization: Bearer $CHERT_SIGNING_SECRET" \
+  -H "Content-Type: application/json" \
+  -d '{"share_native":true}'
+```
+
+Share it again after each change. See [Share line's contact info](/api/contact-sharing/share-info).
+
+## Remove the photo
+
+`DELETE /api/v1/phone-numbers/{id}/profile/photo` removes the photo and keeps the name. It answers like a change.
+
+## Errors
+
+| Code | HTTP | When |
+|---|---|---|
+| `1001` | 400 | The body has none of the three fields. |
+| `1002` | 400 | A name or the photo is not valid. |
+| `1007` | 429 | The line changed less than three minutes ago. Wait for `Retry-After` seconds. |
+| `1012` | 409 | An earlier change is not finished, the `Idempotency-Key` was used for another change, or the line can't change now. |
+| `2005` | 403 | The line is a Shared line. |
+| `2011` | 404 | Your account has no line with this id, or the line has no photo to remove. |
+| `3002` | 503 | The line can't be reached. Send the same request again with the same `Idempotency-Key`. |
+| `3004` | 502 | Apple did not publish the change, or the line did not confirm it. Read the profile first. |
+| `4099` | 501 | The line does not support this. |
+| `5002` | 413 | The photo is larger than 700 KB. |
+| `5003` | 415 | The photo is not a JPEG or a PNG. |
