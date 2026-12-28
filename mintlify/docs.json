@@ -188,6 +188,7 @@
           {
             "group": "Contact sharing",
             "pages": [
+              "api/contact-sharing/name-and-photo",
               "api/contact-sharing/share-info",
               "api/contact-sharing/send-card"
             ]
