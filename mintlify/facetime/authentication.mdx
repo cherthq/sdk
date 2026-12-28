@@ -1,0 +1,41 @@
+---
+title: "FaceTime API authentication and API keys"
+sidebarTitle: "Authentication & API Keys"
+description: "Authenticate project-scoped server requests safely."
+---
+
+
+<Note>
+**Base URL**
+
+`https://app.chert.dev/api`
+</Note>
+
+<a id="project-keys" />
+
+## Project API keys
+
+`ftk_…` keys are bearer credentials for customer API access. Create them in **Developer → Project API keys**. Secrets are shown once, hashed at rest, and revocable at any time.
+
+Use `facetime:read` for GET endpoints and `facetime:write` for mutations. Every request requires both headers:
+
+```http
+Authorization: Bearer ftk_...
+X-Chert-Project-Id: <your project UUID>
+```
+
+<a id="worker-keys" />
+
+## Worker credentials
+
+`ftw_…` credentials identify internal Chert infrastructure for heartbeats and call reporting. They are never issued to customers; the prefix is documented only so you can recognize it.
+
+<a id="hygiene" />
+
+## Key hygiene
+
+- Keep API keys server-side and out of browser bundles.
+- Keep BYOR bridge credentials on your backend; issue separate scoped credentials to any browser participant.
+- Rotate by creating a replacement, migrating traffic, then revoking the old key.
+- Webhook signing secrets are separate from API keys.
+

@@ -1,0 +1,95 @@
+---
+title: "FaceTime Calls API"
+sidebarTitle: "Calls API"
+description: "Create, inspect, and end FaceTime calls."
+---
+
+Use the base URL `https://app.chert.dev/api` with [project authentication](/facetime/authentication).
+
+Use the [OpenAPI quickstart](https://chert.dev/facetime-calls.openapi.json) for the machine-readable specification to create a single-recipient outbound call and read its status and events.
+
+## Endpoints
+
+| Method | Path | Purpose |
+| --- | --- | --- |
+| `POST` | `/v1/calls` | Request an outbound call |
+| `GET` | `/v1/calls` | List project calls |
+| `GET` | `/v1/calls/{callId}` | Read a call |
+| `GET` | `/v1/calls/{callId}/events` | Read recorded lifecycle events |
+| `GET` | `/v1/calls/{callId}/transcript` | Read the transcript, when `has_transcript` is true. Otherwise `404 transcript_not_found`. |
+| `POST` | `/v1/calls/{callId}/room` | Get the [LiveKit room](/facetime/livekit#get-the-room-of-a-call) of a call and a token for your agent |
+| `POST` | `/v1/calls/{callId}/end` | Request that a call end |
+
+See [Outbound](/facetime/outbound) for the complete request body and idempotency requirements, and [LiveKit](/facetime/livekit) for the room.
+
+<a id="record" />
+
+## Call records
+
+A successful creation returns HTTP `201` and an envelope containing `data` and `request_id`. Read the new call ID from `data.id`. Creation does not prove that the destination answered or that media is ready.
+
+```bash
+curl "https://app.chert.dev/api/v1/calls/$CALL_ID" \
+  -H "Authorization: Bearer $CHERT_API_KEY" \
+  -H "X-Chert-Project-Id: $PROJECT_ID"
+```
+
+### Caller identity
+
+Authenticated list and detail responses include `from` for the identity captured
+on an inbound call. When known, it is an object whose `type` is `phone_number`
+or `email` and whose `value` contains the observed phone number or email address.
+Outbound calls, legacy records and unknown or invalid identities return `null`.
+The existing `masked_identity` field keeps its masked format.
+
+Reads require access to the call's project and the call read scope. The internal
+incoming request and webhook decision are not returned. Observed identity is not
+proof of caller ownership. See [Security](/facetime/security#caller-identity) for
+retention and handling.
+
+<a id="events" />
+
+## Lifecycle and cleanup
+
+For outbound audio and video, wait for `bridge_ready` (or the corresponding outbound `call.started` webhook) before starting the greeting. Deduplicate by call ID and ignore activation after termination.
+
+Monitor status, lifecycle events, and terminal reason. If your integration receives a call-ended or failure event, release your agent resources. Chert cleans up its bridge and stored room credentials; your service stops its agent and cleans up any room it made.
+
+Choose a unique end key (`END_KEY`, 8–200 characters). HTTP `202` acknowledges the request; continue observing until the call is terminal and cleanup completes.
+
+```bash
+curl -X POST "https://app.chert.dev/api/v1/calls/$CALL_ID/end" \
+  -H "Authorization: Bearer $CHERT_API_KEY" \
+  -H "X-Chert-Project-Id: $PROJECT_ID" \
+  -H "Idempotency-Key: $END_KEY" \
+  -H "Content-Type: application/json" \
+  --data-binary '{}'
+```
+
+### Why a call ended
+
+A finished call has `terminal_reason` and, when Chert knows more, `terminal_detail`.
+
+| `terminal_reason` | Meaning |
+| --- | --- |
+| `remote_ended` | The call ended normally. |
+| `line_busy` | The line was on another call. |
+| `declined_readiness` | The line wasn't ready. |
+| `webhook_timeout_declined` | Your webhook declined, or gave no valid answer in time. `terminal_detail` is `customer_declined` when you sent `{"action":"decline"}`. |
+| `participant_not_found` | Your agent didn't join or publish in time. |
+| `agent_failed` | The agent or its media failed. |
+| `network_failed` | A network or transport failure ended the call. |
+| `session_expired` | The bridge token or session expired. |
+| `max_duration` | The call reached its time limit. |
+| `unknown` | Read `terminal_detail`, for example `outbound_not_answered`. |
+
+## Additional call capabilities
+
+- [Group calls](/facetime/group-calls) use `recipients` on the existing create
+  endpoint and are available on enabled Free, Shared, and Dedicated lines.
+  [FaceTime-link joining](/facetime/group-calls#join-a-facetime-link) is enabled separately.
+- [Busy-call queues](/facetime/limits#waitlists-queues-and-group-capacity) return
+  a waiting receipt before allocation.
+- Screen/media authorization, busy incoming-attempt reporting, and other
+  advanced interfaces are described in [Feature availability](/facetime/capabilities).
+  Route presence does not establish that your line can run the feature.

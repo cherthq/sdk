@@ -1,0 +1,44 @@
+---
+title: "FaceTime feature availability"
+sidebarTitle: "Feature availability"
+description: "Existing FaceTime capabilities and the access each requires."
+---
+
+Chert includes the capabilities below. Availability is specific to your line,
+project, and integration. An experimental capability already exists, but needs
+explicit enablement and validation for your intended use.
+
+| Capability | Availability and scope |
+| --- | --- |
+| Inbound BYOR audio/video | Webhook or CLI connector; each video direction has its own requirements. |
+| [Outbound audio/video](/facetime/outbound#line-eligibility) | Eligible Free, Shared, and Dedicated lines with outbound media support and fresh readiness. No separate project or line whitelist entry is needed. Greet only after `bridge_ready`. |
+| [Group calls](/facetime/group-calls) | Generally available on Free, Shared, and Dedicated lines. Free/Shared require every phone recipient to be verified; Dedicated follows the line's recipient policy. Audio is mixed; video needs separate confirmation. |
+| [Shared group texting](/facetime/group-texting) | Enabled Free and Shared project lines. Text-only groups require current access for every phone recipient and an individual 24-hour reply window for each phone on Free trials. |
+| [FaceTime-link joining](/facetime/group-calls#join-a-facetime-link) | Experimental and enabled separately from group origination. |
+| [Shared-line photos and videos](/facetime/dashboard#shared-line-images) | Eligible Free and Shared allocations on enabled lines. One JPEG, PNG, MP4 or MOV per message, up to 4 MiB; videos up to 180 seconds. Check `image_capability.content_types`. |
+| Caller vision | Independent caller-capture opt-in; your agent supplies the vision model. |
+| Multiple calls at once | One active call per line by default. Some Dedicated numbers take up to three; see [Capacity](/facetime/limits#capacity). |
+| [Managed Assistants](/facetime/assistants) | Published persona configuration assigned to an eligible line. |
+| Chert-hosted agent | Audio only, for trial and Shared projects. An owner or admin manages it with `chert agent`. |
+| [LiveKit](/facetime/livekit) | Included on Free, Shared, and Dedicated. Chert makes a private room for each call. You can use your own LiveKit project instead. |
+| Shared-line waiting | Separate allocation waitlist and opt-in outbound busy-call queue. |
+| Direct audio transport | Existing experimental audio-only WebSocket integration, enabled per line; no LiveKit room or video on that path. |
+| Additional incoming-call observation | Existing experimental busy-attempt reporting and exact-attempt decline; does not accept a second call or transfer it into the active call. |
+| Screen/custom-media sessions | Session authorization exists; usable media requires a separately activated compatible transport. |
+| Living services and video composition | SDK interfaces and API routes exist. Hosted execution/composition is not available; the service returns explicit unsupported/not-ready errors. |
+
+## Check the media you need
+
+Audio readiness does not establish either video direction. A successful call
+allocation, room join, or SDK method invocation is not proof that someone heard
+speech or saw moving video. Confirm the assigned line's capabilities, then test
+the required directions and cleanup. See [Audio and video](/facetime/audio-video).
+
+## Choose an integration
+
+Chert makes the [LiveKit room](/facetime/livekit) for each call by default. Use
+[BYOR](/facetime/bring-your-own-room) to control the room yourself,
+[the CLI](/facetime-cli/quickstart) for a foreground connector, or
+[Managed Assistants](/facetime/assistants) for Chert-managed behavior. Experimental
+features do not require replacing an existing working integration; check the
+line's capabilities on the Lines page of the [Chert app](https://app.chert.dev).

@@ -1,0 +1,107 @@
+---
+title: "Ask a person for their location"
+sidebarTitle: "Ask for a location"
+description: POST /api/v1/location-requests - the line asks a person to share their location, and the answer arrives as an event.
+icon: location-question
+---
+
+import NotAvailableYet from '/snippets/not-available-yet.mdx';
+
+<NotAvailableYet />
+
+The sender line asks one person for their location, as "Request Location" does in Messages. Apple asks the person with "wants to see your location", and the chat gets a card, "Requested Location". The person decides on their own phone, and can say no or do nothing.
+
+<Warning>
+Available only on lines whose `capabilities` in [Phone numbers](/api/phone-numbers) list `request_location`. On every other line the routes return `4099`.
+</Warning>
+
+## Ask
+
+```bash
+curl -X POST https://console.chert.dev/api/v1/location-requests \
+  -H "Authorization: Bearer $CHERT_SIGNING_SECRET" \
+  -H "Content-Type: application/json" \
+  -H "Idempotency-Key: order-4821-location" \
+  -d '{ "to": "+14155551234" }'
+```
+
+An accepted request returns `202`:
+
+```json
+{
+  "id": "lr_5f2c...",
+  "status": "requested",
+  "phone_line_id": "8d6c2f0e-...",
+  "to": "+14155551234",
+  "card": "confirmed",
+  "replayed": false
+}
+```
+
+| Field | Meaning |
+|---|---|
+| `status` | `requested`: Apple accepted the request for this person. `asking`: Apple has not answered yet; read the request again. |
+| `card` | What the line knows of the card in the chat. `confirmed`: Messages stored it without an error. `accepted`: given to Messages, not stored yet. `failed`: stored with an error. `not_sent`: only Apple's own request went out. `null` while `asking`. |
+| `replayed` | `true` when this `Idempotency-Key` was used before. The person was not asked again. |
+
+No value says that the person saw the request.
+
+Send the same `Idempotency-Key` when you repeat a call: one key asks one person at most once. The line also refuses a second request to the same person within ten minutes.
+
+## Read a request
+
+```bash
+curl "https://console.chert.dev/api/v1/location-requests/lr_5f2c...?to=%2B14155551234" \
+  -H "Authorization: Bearer $CHERT_SIGNING_SECRET"
+```
+
+The answer has the same fields without `replayed`. `status` can also be `unknown`: the line cannot tell if the person was asked. Reading never asks.
+
+## The answer of the person
+
+When the person shares their location with the line, you get location events. They go only to a [webhook subscription](/api/webhook-subscriptions) that lists them.
+
+| Event type | When it fires | Payload |
+|---|---|---|
+| `location.updated` | The line has a new location of the person. | `data.chat`, `data.sender_handle`, `data.location` |
+| `location.sharing_ended` | The person no longer shares with the line. | `data.chat`, `data.sender_handle`, `data.sharing` |
+
+```json
+"location": {
+  "latitude": 37.7793,
+  "longitude": -122.4193,
+  "accuracy_m": 35,
+  "located_at": "2026-12-24T18:20:11.000Z",
+  "live": true
+}
+```
+
+There is no event when the person says no. Plan for silence: ask in words what you need, or continue without the location.
+
+## Fields
+
+| Field | Required | Notes |
+|---|---|---|
+| `to` | Yes | The person, as an E.164 phone number. The line must already have a one-to-one iMessage chat with this number. Email addresses and group chats are not supported. |
+| `phone_line_id` | No | A line of your project. When omitted, your project's first active line is used. |
+
+## Errors
+
+| HTTP | Code | When |
+|---|---|---|
+| `400` | `1001` / `1002` / `1003` / `1004` | Missing or invalid `to`, `phone_line_id` or `Idempotency-Key`, or invalid JSON. |
+| `400` | `2006` | `phone_line_id` is not a line of your project. |
+| `404` | `2002` | You have no conversation with `to` on this line. Message the person first. |
+| `404` | `2011` | Read only: no request with this id for this person on this line. |
+| `409` | `1012` | The person already shares with the line, was asked less than ten minutes ago, or Find My is off for the line. |
+| `422` | `4099` | Apple did not accept the request for this person. They were not asked. |
+| `501` | `4099` | The line cannot ask for a location. |
+| `502` | `4103` | The person may have been asked (`retryable: false`). Read the request before you ask again. |
+| `502` / `503` | `3004` / `3002` | The line is busy or did not answer (`retryable: true`). |
+
+A person who [opted out](/api/opt-outs) is not asked. See [Errors](/api/errors) for the envelope.
+
+## See also
+
+- [Share the line's live location](/api/location-shares)
+- [Send a location](/api/locations)

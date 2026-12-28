@@ -1,0 +1,197 @@
+---
+title: "Send a contact card over iMessage"
+sidebarTitle: "Send a contact card"
+description: "POST /api/v1/chats/:id/send-contact — send a structured vCard as a tappable contact bubble."
+icon: "address-book"
+---
+
+<Note>
+**Auth.** HMAC v1 or bearer token — see [Authentication](/api/authentication).
+**Status.** Live · **Idempotent:** No.
+</Note>
+
+Builds a vCard from the supplied fields and sends it as a tappable contact bubble in the chat. The recipient sees a normal contact card they can tap to save. Works in both DMs and groups.
+
+Wrap the card details in a top-level `contact` object (or supply raw `vcard_text`). Include at least one identifying field inside `contact` — `full_name`, `given_name`, `family_name`, `organization`, or a non-empty `phones` / `emails`.
+
+This is independent of the line's own saved contact card — use [`share-contact-info`](/api/contact-sharing/share-info) to share the line's "Me" card.
+
+## Addressing the recipient
+
+The chat must exist. For a new recipient, [create the chat](/api/chats/create) with a first message, then use its `chat.id` as `{id}` in `POST /api/v1/chats/{id}/send-contact`.
+
+```jsonc
+{
+  "contact": {
+    "full_name": "Sean Franklin",
+    "given_name": "Sean",
+    "family_name": "Franklin",
+    "organization": "Acme Inc",
+    "phones": [{ "value": "+14155551234", "label": "mobile" }],
+    "emails": [{ "value": "sean@acme.example", "label": "work" }]
+  }
+}
+```
+
+## Request
+
+`POST /api/v1/chats/{id}/send-contact`
+
+<RequestExample>
+
+```bash cURL
+curl -X POST https://console.chert.dev/api/v1/chats/ch_01H.../send-contact \
+  -H "x-chert-tenant: $TENANT" \
+  -H "x-chert-signature: v1,$TS,$SIG" \
+  -H "content-type: application/json" \
+  -d '{
+    "contact": {
+      "full_name": "Sean Franklin",
+      "given_name": "Sean",
+      "family_name": "Franklin",
+      "organization": "Acme Inc",
+      "phones": [{ "value": "+14155551234", "label": "mobile" }],
+      "emails": [{ "value": "sean@acme.example", "label": "work" }]
+    }
+  }'
+```
+
+```js Node.js
+const ts = Math.floor(Date.now() / 1000)
+const body = JSON.stringify({
+  contact: {
+    full_name: "Sean Franklin",
+    given_name: "Sean",
+    family_name: "Franklin",
+    organization: "Acme Inc",
+    phones: [{ value: "+14155551234", label: "mobile" }],
+    emails: [{ value: "sean@acme.example", label: "work" }],
+  },
+})
+const sig = crypto.createHmac("sha256", SIGNING_SECRET).update(`${ts}.${body}`).digest("hex")
+const res = await fetch(
+  `https://console.chert.dev/api/v1/chats/${chatId}/send-contact`,
+  {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      "x-chert-tenant": TENANT_SLUG,
+      "x-chert-signature": `v1,${ts},${sig}`,
+    },
+    body,
+  },
+)
+```
+
+```python Python
+import hmac, hashlib, json, time, requests
+ts = int(time.time())
+body = json.dumps({
+    "contact": {
+        "full_name": "Sean Franklin",
+        "given_name": "Sean",
+        "family_name": "Franklin",
+        "organization": "Acme Inc",
+        "phones": [{"value": "+14155551234", "label": "mobile"}],
+        "emails": [{"value": "sean@acme.example", "label": "work"}],
+    },
+})
+sig = hmac.new(SIGNING_SECRET.encode(), f"{ts}.{body}".encode(), hashlib.sha256).hexdigest()
+r = requests.post(
+    f"https://console.chert.dev/api/v1/chats/{chat_id}/send-contact",
+    headers={
+        "Content-Type": "application/json",
+        "x-chert-tenant": TENANT_SLUG,
+        "x-chert-signature": f"v1,{ts},{sig}",
+    },
+    data=body,
+)
+```
+
+</RequestExample>
+
+## Response
+
+<ResponseExample>
+
+```json 200 OK
+{
+  "chat_id": "ch_01H...",
+  "status": "sent"
+}
+```
+
+</ResponseExample>
+
+### Path parameters
+
+<ParamField path="id" type="string" required>
+The `chat.id` of an existing chat.
+</ParamField>
+
+### Body
+
+Provide either a `contact` object (canonical) **or** a raw `vcard_text` string.
+
+<ParamField body="contact" type="object">
+Canonical contact wrap. Must include at least one identifying field.
+
+```jsonc
+{
+  "full_name": "Sean Franklin",
+  "given_name": "Sean",
+  "family_name": "Franklin",
+  "organization": "Acme Inc",
+  "phones": [{ "value": "+14155551234", "label": "mobile" }],
+  "emails": [{ "value": "sean@acme.example", "label": "work" }]
+}
+```
+
+| Field | Type | Notes |
+|---|---|---|
+| `full_name` | string | Formatted display name. |
+| `given_name` | string | First name. |
+| `family_name` | string | Last name. |
+| `organization` | string | Org / company name. |
+| `phones` | object[] | Each `{ value: <E.164>, label?: string }`. |
+| `emails` | object[] | Each `{ value, label?: string }`. |
+| `job_title` | string | Job title. |
+| `urls` | string[] | Web addresses. |
+| `addresses` | object[] | Each `{ street, city, region, postal_code, country, label? }`. |
+| `birthday` | string | Birthday. |
+| `note` | string | Note on the card. |
+| `photo` | object | `{ url }` or `{ data, mime_type }`. A photo alone is not enough for a card. |
+</ParamField>
+
+<ParamField body="vcard_text" type="string">
+Raw vCard payload (begins with `BEGIN:VCARD`). Use this when you already produce vCards elsewhere.
+</ParamField>
+
+### Response fields
+
+<ResponseField name="chat_id" type="string">
+The chat the card was sent into.
+</ResponseField>
+
+<ResponseField name="status" type="string">
+Always `"sent"` on success.
+</ResponseField>
+
+## Errors
+
+| Code | HTTP | When |
+|---|---|---|
+| `1001` | 400 | Missing `contact` and `vcard_text` (request body needs one of them). |
+| `1002` | 400 | `contact` has no identifying field, or fields were supplied in an unsupported shape. |
+| `1004` | 400 | Invalid JSON body. |
+| `1002` | 422 | The chat has no recipient phone. |
+| `2002` | 404 | Chat not found. |
+| `4001` | 502 | Delivery failed. |
+| `4099` | 422 | The chat has no line yet. Send a message in it first. |
+
+See the full [error code reference](/api/errors).
+
+## See also
+
+- [Share line's contact info](/api/contact-sharing/share-info)
+- [Errors](/api/errors)

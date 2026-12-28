@@ -1,0 +1,167 @@
+---
+title: "FaceTime group calls and links"
+sidebarTitle: "Group calls and FaceTime links"
+description: "Connect multiple people to your agent on Free, Shared, and Dedicated lines."
+---
+
+Group calling connects several people and your agent in one FaceTime conversation.
+It is generally available on **Free, Shared, and Dedicated lines** since
+15 November 2026. You do not need an
+iMessage group chat. One group uses one call ID, one line slot, and one bridge to
+your LiveKit room.
+
+<Note>
+A line that cannot take a group at that moment, for example right after it
+restarts, refuses the request with `facetime_group_unavailable`; retry later or
+start the group from another line. Free and Shared groups also need an active
+trial or allocation, as the table below shows. Rehearse the media, hangup, and repeat-call flow before
+relying on it. Group video and FaceTime-link joining have separate requirements.
+</Note>
+
+For iMessage groups, see [Group texting on Free and Shared lines](/facetime/group-texting).
+
+## Availability by plan
+
+| Plan | Group calling | Recipient and usage requirements |
+| --- | --- | --- |
+| Free | On shared lines during an active trial or allocation | Every recipient must be [joined](/facetime/join-by-text) to your project on this line. Existing trial and call allowances apply. |
+| Shared | On shared lines with an active allocation | Every recipient must be [joined](/facetime/join-by-text) to your project on this line. Existing call allowances apply. |
+| Dedicated | On lines assigned to your project | Follow the line's recipient policy. A Dedicated line's policy can allow groups without individual recipient verification. |
+
+For Free and Shared, each distinct recipient counts toward the project's
+[contact limit](/facetime/limits), including contacts already used across FaceTime and
+messaging. Call duration is counted once for the group, not multiplied by the
+number of people. A group does not increase the line's simultaneous-call capacity
+or extend your trial or allocation.
+
+When verification is required, all recipients must be verified phone numbers.
+One missing, expired, or revoked verification rejects the whole group; email and
+mixed phone/email groups are not accepted under that policy. A Dedicated-line
+exception does not waive verification on Free or Shared lines.
+
+## Start a group call
+
+Prepare your room, agent, and bridge token as described in
+[Outbound](/facetime/outbound#1-prepare-the-room-and-agent). Keep one eligible,
+unmuted agent audio publisher in the room, silent until `bridge_ready`. The people
+on FaceTime do not each need a LiveKit token. To use Chert's LiveKit, send
+`"livekit": "chert"` in place of the last three fields below and
+[get the room](/facetime/livekit#place-a-call) after the `201`.
+
+Send `recipients` **instead of** `destination` and `destination_type`:
+
+```http
+POST https://app.chert.dev/api/v1/calls
+Authorization: Bearer <project API key>
+X-Chert-Project-Id: <project UUID>
+Idempotency-Key: <unique create key, 8-200 characters>
+Content-Type: application/json
+
+{
+  "direction": "outbound",
+  "mode": "customer_managed",
+  "line_id": "<line UUID>",
+  "recipients": [
+    { "type": "phone_number", "value": "+12125550100" },
+    { "type": "phone_number", "value": "+12125550101" }
+  ],
+  "media": { "audio": true, "video": false },
+  "livekit_url": "wss://your-project.livekit.cloud",
+  "participant_token": "<room-scoped bridge JWT>",
+  "remote_participant_identity": "your-agent"
+}
+```
+
+Use your own project, enabled line, eligible recipients, and call-scoped
+credentials. The API key needs `facetime:write` to create/end calls and
+`facetime:read` to read status/events.
+
+| Recipient type | Value |
+| --- | --- |
+| `phone_number` | E.164 phone number, such as `+12125550100` |
+| `email` | FaceTime email address, only where the line's recipient policy allows it |
+
+The API accepts **1–31 distinct remote handles**; use at least two to start a
+group. This is an input limit, not a tested group-size guarantee. Email addresses
+are trimmed and lowercased, and duplicates are rejected. Use `phone_number` in
+the array, rather than the single-recipient `destination_type: "phone"` spelling.
+Do not put a FaceTime link in the array.
+
+HTTP **201 means allocated**, not answered. Save `data.id` and reuse the original
+idempotency key and request after an uncertain response. Reordering the same
+recipient set is an idempotent retry; changing the set with that key conflicts.
+On a busy shared line, `when_busy: "queue"` opts into the
+[busy-call queue](/facetime/limits#waitlists-queues-and-group-capacity); a `202`
+waiting receipt is not an allocated call.
+
+Wait for `bridge_ready` or the corresponding outbound `call.started` notification
+before greeting. This does not confirm that everyone joined: unanswered
+invitations and partial joins are possible. There is no participant-count API.
+
+<a id="media-capacity-and-ending" />
+
+## Audio and speaker identification
+
+Your agent receives **one mixed audio track**, `facetime-remote-audio`, from the
+bridge. If two people speak on FaceTime, their audio arrives in that same track.
+They do not appear as separate LiveKit participants or audio publications.
+
+Chert does **not** attach a speaker identity to each person's speech. If your
+application needs to distinguish speakers, supply that behavior in your own
+agent or speech pipeline. Speaker diarization would be an inference from the
+mixed audio, not a Chert-provided mapping to a participant's name or phone number.
+
+Your agent publishes its replies through the same room and bridge. The
+one-agent-audio-publisher requirement applies to your LiveKit room, not to the
+number of people speaking on FaceTime.
+
+## Group video and ending a call
+
+Use `media: { audio: true, video: true }` only after confirming group video on the
+selected line. Agent video and caller capture are separate capabilities. Caller
+capture does not provide a separate video track per person or guarantee that all
+group tiles are visible. Confirm the layout your application needs; successful
+audio alone does not establish video support.
+
+One person leaving does not necessarily end the remaining conversation. To have
+Chert leave, use the normal [end-call endpoint](/facetime/calls-api#events) with
+its own idempotency key. A `202` acknowledges the request; wait for terminal
+cleanup before reusing the line, and release your own room and agent resources.
+Other people may continue their FaceTime conversation after Chert leaves.
+
+The API does not expose per-person add, remove, mute, or moderation controls.
+Incoming group invitations require separate qualification; the request above
+starts an outbound group.
+
+## Join a FaceTime link
+
+Joining an existing FaceTime link is a separate, experimental capability. Group
+origination access does not automatically enable it. On a line enabled for link
+joining, use these destination fields with the other
+[outbound request fields](/facetime/outbound#2-create-the-call):
+
+```json
+{
+  "destination_type": "facetime_link",
+  "destination": "https://facetime.apple.com/join#<link-fragment>"
+}
+```
+
+Submit the complete Apple link explicitly. Chert does not scan messages for
+links or create invitations through this feature. Links must use that exact
+HTTPS prefix, have a nonempty fragment, and contain no query, whitespace, or
+embedded credentials. Keep the complete link private. Host approval, expiration,
+or revocation can prevent joining.
+
+## If the call is refused
+
+| Code | What to check |
+| --- | --- |
+| `facetime_group_unavailable` | The selected line or assignment cannot take a group right now, for example after a restart or a reassignment. Retry later or use another line. |
+| `recipient_not_verified` | Every recipient needs current verification when required by the line's policy. Use phone recipients under that policy. |
+| `verification_unavailable` | Recipient verification is unavailable for the project. |
+| `shared_contact_limit` | Adding the group's recipients would exceed the project's contact limit. The group is not partially admitted. |
+| `line_busy` | The line is already on a call or finishing cleanup. Shared lines can opt into the busy-call queue. |
+
+See [Errors](/facetime/errors) for other failures. Do not submit a fresh group
+with a new idempotency key to work around an uncertain create response.

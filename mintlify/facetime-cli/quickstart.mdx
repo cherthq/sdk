@@ -1,0 +1,155 @@
+---
+title: "FaceTime CLI quickstart: connect and test"
+sidebarTitle: "Connect and test"
+description: "Install the CLI and test your agent with FaceTime Audio or FaceTime Video."
+---
+
+Use this after [building your agent](/facetime-cli/build-agent), or with an
+existing named LiveKit audio or video agent. The starters need no LiveKit account:
+[Chert includes LiveKit](/facetime/livekit) on every plan. An existing agent that
+registers with LiveKit uses your own LiveKit project. For a video starter or caller-camera
+input, follow [Audio, video, and caller vision](/facetime-cli/video). You need your organizer's Chert project UUID,
+owner/admin access, and an assigned FaceTime line. See [Projects and lines](/facetime-cli/connect).
+
+## 1. Install and sign in once
+
+Use **macOS or Linux**, or **Windows 11 x64** in beta. The CLI supports Node **22.12+ in the 22.x series, 24.x or 26.x**;
+the voice starter requires **22.23.2+ in 22.x, 24.x or 26.x**. On Windows,
+use Node 24 in PowerShell or Command Prompt and keep the agent folder in a local
+folder under your user folder, outside OneDrive.
+Check `node --version`; if you use nvm, select the same version in both terminals.
+
+```bash
+npm install -g @trychert/facetime@0.1.0-beta.22
+chert --version
+chert login --device --backend https://app.chert.dev
+chert whoami
+```
+
+This guide pins **0.1.0-beta.22**, including the voice/video starters, browser
+sign-in, and Chert's LiveKit rooms. Confirm that version before continuing.
+Open the printed address, compare the displayed code,
+select your assigned Chert project, and approve. In a remote shell,
+`chert login --device` prints the address and code. You do not need to copy a
+browser session token for normal sign-in.
+
+## 2. Check the connection from your agent folder
+
+From your agent's folder, where you created `.env.local`:
+
+```bash
+chert doctor
+```
+
+No separate setup step is needed. The CLI uses the Chert project you approved at
+sign-in. With the three LiveKit values empty, it uses Chert's rooms.
+
+With your own LiveKit project, the CLI reads `LIVEKIT_URL`, `LIVEKIT_API_KEY`, and
+`LIVEKIT_API_SECRET` from `.env.local` (or `.env`) in this folder and reports
+which file it used. Use the same three values for your agent.
+
+Existing shell `LIVEKIT_*` values override the file. If you previously ran
+`chert setup`, its saved project and file path still take priority. To switch
+to folder loading, run `chert setup --clear` after stopping any active connector.
+This keeps your sign-in. See [credential loading](/facetime-cli/commands#credential-loading)
+for explicit files and optional setup when running from elsewhere.
+
+Plain `doctor` is read-only. Check that login, project, line, online worker and
+LiveKit checks pass. With Chert's rooms, the LiveKit check says that no keys are
+needed. The agent check is skipped until you supply `--agent`.
+Resolve busy/offline lines with your organizer before continuing.
+
+## 3. Keep two terminals running
+
+### Terminal A: agent
+
+In the agent folder:
+
+```bash
+npm run check
+npm start
+```
+
+These are the supplied starter's scripts. Use your own startup command for an
+existing agent. With Chert's rooms, the starter waits for `chert dev`. With your own
+LiveKit, wait for successful registration. Leave this terminal running; Chert does not start the program for you.
+
+### Terminal B: Chert
+
+Open a second terminal in the same folder, using the same Node version:
+
+```bash
+chert dev --agent team-otter-agent
+```
+
+Replace `team-otter-agent` with your agent's exact name, `AGENT_NAME` in the
+starter. Keep this terminal running too.
+
+Wait for the CLI to report that your agent is **connected and ready for calls in
+Chert rooms**. With your own LiveKit, wait for it to report a waiting room. Then
+you can also run `chert doctor --agent team-otter-agent`: it runs a real agent job
+in a temporary room, may incur provider usage, and checks membership, not a full
+conversation. Room membership does not verify audio or video.
+The same `chert dev` command handles both call types without a webhook.
+
+<Note>
+Do not add
+`--muse` to the student starter: that flag is for a separately integrated Muse
+agent, with one prepared session per run. It is not a general avatar switch.
+</Note>
+
+## 4. Test two real calls
+
+1. Call the exact address assigned by your organizer using **FaceTime Audio** for
+   voice, or **FaceTime Video** on a video-enabled line to exchange video.
+2. Listen for the [greeting on bridge readiness](/facetime/troubleshooting#facetime-connects-and-then-ends).
+3. Ask a question related to your agent's instructions and a follow-up. Confirm
+   it responds to your actual words, then try interrupting once. For video, verify
+   the agent picture changes. If the agent uses caller vision, change what your
+   camera shows and confirm the agent responds to the new view.
+4. Hang up from the caller's device and wait for Chert to report room cleanup.
+5. Wait until `chert dev` is ready again, then make a second call. Confirm it
+   begins a fresh conversation and cleans up again.
+
+“Connected” and a successful doctor check are not substitutes for this test.
+The [voice starter](/facetime-cli/build-agent) is audio-only; this is a property
+of that example, not a CLI limitation. The [video starter](/facetime-cli/video)
+publishes a face but needs additional integration for caller vision. If no reply arrives,
+check the agent terminal for model/key/credit errors before trying repeatedly.
+
+## 5. Stop or change your agent
+
+End the call first. Press **Ctrl+C in Terminal B** and wait for confirmation
+that cleanup has finished and the line has been released.
+
+Then stop the agent in Terminal A. To edit, change its instructions or tools and
+restart both terminals so a previously prepared room does not use old code.
+For the next session, start the agent, then run the short command again:
+
+```bash
+chert dev --agent team-otter-agent
+```
+
+If cleanup or release remains pending, preserve `~/.chert` and ask your organizer
+for help. Do not delete state to dismiss the error or let another team take over
+before resolving it.
+
+## Common problems
+
+| Symptom | Next step |
+| --- | --- |
+| `chert: command not found` | Select the Node version used for installation and reinstall the pinned package. |
+| Wrong project / `project_not_signed_in` | Approve login for the intended Chert project; clear or update any old saved setup. |
+| `project_role_insufficient` | Ask for owner/admin access to the workshop project. |
+| No line / multiple lines / routing error | Ask the organizer to provide exactly one eligible line; see [Projects and lines](/facetime-cli/connect). |
+| Busy line / offline worker | Wait for your slot or contact the organizer. Do not blindly use `--takeover`. |
+| LiveKit keys missing or wrong project | For Chert's rooms, empty all three LiveKit values. For your own, run from the agent folder and fill in all three. Check shell overrides and any saved setup. |
+| Agent did not join | Keep the agent running, and match its name in both processes. With Chert's rooms, run both as the same user on the same machine. With your own LiveKit, use the same three values in both. |
+| Voice works but video is missing | Use FaceTime Video and check the [video troubleshooting guide](/facetime-cli/video#check-both-video-directions). |
+| Connected but silent | Check [audio readiness](/facetime/troubleshooting#facetime-connects-and-then-ends) and model credit. |
+| Old or unexpected agent answers | Stop other instances using the same name; restart both terminals after code changes. |
+| Call ends immediately | Record the call time and errors from both terminals; ask the organizer to check the call record. |
+| Cleanup remains pending | Preserve state and stop testing until the organizer resolves it. |
+
+For help, share Node/CLI versions, agent name, call time, and relevant error lines.
+Never share tokens, API keys, `.env.local`, or unsanitized logs.

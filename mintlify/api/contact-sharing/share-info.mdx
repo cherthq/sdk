@@ -1,0 +1,145 @@
+---
+title: "Share a line's contact info over iMessage"
+sidebarTitle: "Share line's contact info"
+description: "POST /api/v1/chats/:id/share-contact-info — share the line's saved 'Me' card."
+icon: "id-badge"
+---
+
+<Note>
+**Auth.** HMAC v1 or bearer token — see [Authentication](/api/authentication).
+**Status.** Line-dependent · **Idempotent:** No.
+</Note>
+
+Shares the pinned line's contact information with an existing chat. Set
+`share_native: true` for native name-and-photo sharing on enabled lines. Omitting
+the body retains the line's legacy contact-card behavior.
+
+For sharing another person's contact details, use [`send-contact`](/api/contact-sharing/send-card); it is the more predictable vCard flow.
+
+## Addressing the recipient
+
+| Form | Use when |
+|---|---|
+| `POST /api/v1/chats/{id}/share-contact-info` | A chat already exists for this recipient. |
+
+## Request
+
+`POST /api/v1/chats/{id}/share-contact-info`
+
+<RequestExample>
+
+```bash cURL
+curl -X POST https://console.chert.dev/api/v1/chats/ch_01H.../share-contact-info \
+  -H "Authorization: Bearer $CHERT_API_KEY" \
+  -H "x-chert-tenant: $TENANT" \
+  -H "Content-Type: application/json" \
+  -d '{"share_native":true}'
+```
+
+```js Node.js
+const ts = Math.floor(Date.now() / 1000)
+const body = JSON.stringify({ share_native: true })
+const sig = crypto.createHmac("sha256", SIGNING_SECRET).update(`${ts}.${body}`).digest("hex")
+const res = await fetch(
+  `https://console.chert.dev/api/v1/chats/${chatId}/share-contact-info`,
+  {
+    method: "POST",
+    headers: {
+      "x-chert-tenant": TENANT_SLUG,
+      "x-chert-signature": `v1,${ts},${sig}`,
+      "Content-Type": "application/json",
+    },
+    body,
+  },
+)
+```
+
+```python Python
+import hmac, hashlib, time, requests
+ts = int(time.time())
+body = '{"share_native":true}'
+sig = hmac.new(SIGNING_SECRET.encode(), f"{ts}.{body}".encode(), hashlib.sha256).hexdigest()
+r = requests.post(
+    f"https://console.chert.dev/api/v1/chats/{chat_id}/share-contact-info",
+    headers={
+        "x-chert-tenant": TENANT_SLUG,
+        "x-chert-signature": f"v1,{ts},{sig}",
+        "Content-Type": "application/json",
+    },
+    data=body,
+)
+```
+
+</RequestExample>
+
+## Response
+
+<ResponseExample>
+
+```json 200 OK
+{
+  "chat_id": "ch_01H...",
+  "status": "shared",
+  "method": "nickname_handshake"
+}
+```
+
+</ResponseExample>
+
+### Path parameters
+
+<ParamField path="id" type="string">
+Chat identifier. The chat must already exist and have a pinned sender line.
+</ParamField>
+
+### Body
+
+Native name-and-photo sharing is available on enabled lines. Request it explicitly:
+
+```json
+{ "share_native": true }
+```
+
+Optional boolean fields:
+
+- `force`: request sharing even if the line considers the contact already shared.
+- `dry_run`: check readiness without invoking the sharing operation.
+
+When true, either option requires `share_native:true`. Lines that do not support
+these options return `4099` without sharing. On lines supporting the native
+option, omitting it retains the existing contact-card attachment behavior; it
+does not request the native name-and-photo handshake. Invalid JSON or non-boolean
+flags return HTTP 400. A dry run fails if readiness reports an unavailable
+operation or missing prerequisites.
+
+A successful native response can have `status: "shared"`, `"already_shared"`,
+or `"dry_run_ok"`, with `method: "nickname_handshake"`. `shared` means the native
+operation returned successfully; it does not confirm that the recipient saw or
+accepted a name-and-photo prompt. A subsequent outgoing message may be needed.
+
+### Response fields
+
+<ResponseField name="chat_id" type="string">
+The chat the line's "Me" card was shared into.
+</ResponseField>
+
+<ResponseField name="status" type="string">
+`"shared"`, `"already_shared"`, or `"dry_run_ok"`, depending on the requested operation.
+</ResponseField>
+
+## Errors
+
+| Code | HTTP | When |
+|---|---|---|
+| `1002` | 400 / 422 | `400`: an option in the body is not valid. `422`: the chat has no recipient phone. |
+| `1004` | 400 | Invalid JSON body. |
+| `2002` | 404 | Chat not found. |
+| `4001` | 502 | Delivery failed. |
+| `4099` | 422 / 501 | `422`: the chat has no line yet, so send a message first. `501`: the line does not support contact sharing or the options you sent. |
+
+See the full [error code reference](/api/errors).
+
+## See also
+
+- [Send a contact card](/api/contact-sharing/send-card)
+- [Errors](/api/errors)

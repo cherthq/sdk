@@ -1,0 +1,79 @@
+---
+title: "FaceTime API for AI agents"
+sidebarTitle: "FaceTime"
+description: "Connect your agent to real FaceTime calls."
+---
+
+For an active Shared line, [start with your project](/facetime-cli/existing-project). For your own code, [run the starter](/facetime-cli/build-agent).
+
+Apple’s `facetime:` links open the FaceTime app on a device. Chert’s [third-party FaceTime API](https://chert.dev/facetime) lets your backend place native FaceTime calls from a provisioned line and accept incoming calls through a webhook.
+
+Chert connects a provisioned FaceTime line to your agent in a LiveKit room. [LiveKit is included](/facetime/livekit) on every plan: Chert makes a private room for each call, and your agent joins it. You own the agent and the conversation. With **Bring Your Own Room (BYOR)**, you use your own LiveKit project instead.
+
+<CardGroup cols={2}>
+  <Card title="Quickstart" icon="bolt" href="/facetime/quickstart">
+    Receive or place your first call.
+  </Card>
+  <Card title="LiveKit" icon="server" href="/facetime/livekit">
+    Included on every plan. See how your agent joins a call.
+  </Card>
+  <Card title="Outbound" icon="phone" href="/facetime/outbound">
+    Start a FaceTime Audio or Video call from your backend.
+  </Card>
+  <Card title="Authentication" icon="key" href="/facetime/authentication">
+    Create a project key and authenticate server requests.
+  </Card>
+  <Card title="Audio and video" icon="camera" href="/facetime/audio-video">
+    Understand current media support and acceptance requirements.
+  </Card>
+  <Card title="FaceTime CLI" icon="terminal" href="/facetime-cli/overview">
+    Connect an audio or video agent with chert dev, without a webhook.
+  </Card>
+  <Card title="Bring Your Own Room" icon="video" href="/facetime/bring-your-own-room">
+    Use your own LiveKit project and rooms.
+  </Card>
+</CardGroup>
+
+## Receive a call
+
+[Use the CLI](/facetime-cli/quickstart) to handle inbound audio and video
+without building a webhook receiver. If you prefer
+your own receiver, the webhook flow is:
+
+1. A caller rings your provisioned FaceTime handle.
+2. Chert asks your backend to accept or decline.
+3. You accept with `"livekit": "chert"`, and your agent joins the [room for that call](/facetime/livekit#answer-a-call).
+4. Chert bridges the call to your agent in that room.
+5. When the call ends, both services clean up their resources.
+
+<Note>
+Calls support two-way audio, agent video, and separately enabled caller-camera capture. Confirm both video directions for your assigned line before relying on vision.
+</Note>
+
+<a id="fail-closed" />
+
+## Designed to fail closed
+
+Readiness checks gate call acceptance. A missing, late, or invalid acceptance response declines the call. Monitor call state, media tracks, and terminal reasons throughout the call.
+
+## Place a call
+
+Send a project-authenticated request with the line ID, the recipient and `"livekit": "chert"` to `POST /api/v1/calls`. Join your silent agent to the [room for that call](/facetime/livekit#place-a-call). Chert dials from that line and bridges audio after answer. Start the greeting only on `bridge_ready` or the corresponding outbound `call.started` notification. See [Outbound](/facetime/outbound).
+
+Outbound supports audio and video on eligible Free, Shared, and Dedicated lines. For FaceTime Video, use `media: { audio: true, video: true }` with a line that supports outbound audio and video and has fresh readiness. Eligible lines do not need a separate project or line whitelist entry. See [line eligibility](/facetime/outbound#line-eligibility).
+
+## Other integration models
+
+[Managed Assistants](/facetime/assistants) run Chert-managed agent behavior. [Hosted Sessions](/facetime/hosted-sessions) describes a proposed model and is not the current customer-controlled integration.
+
+<Note>
+The FaceTime API uses `https://app.chert.dev/api` and FaceTime project credentials. The Messaging API elsewhere on this documentation site has a separate API contract.
+</Note>
+
+## More capabilities
+
+[Group calling](/facetime/group-calls) is generally available on Free, Shared, and
+Dedicated lines. Connect multiple people to your agent in one conversation,
+with one mixed audio track. Chert also includes separately enabled FaceTime-link
+joining, shared-line queues, and other [line-enabled capabilities](/facetime/capabilities).
+Start with [the dashboard](/facetime/dashboard) for account and line setup.

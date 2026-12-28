@@ -1,0 +1,112 @@
+---
+title: "FaceTime CLI overview"
+sidebarTitle: "FaceTime CLI"
+description: "Connect an audio or video agent to FaceTime without a webhook."
+---
+
+For an active Shared line, [start with your project](/facetime-cli/existing-project). For your own code, [run the starter](/facetime-cli/build-agent).
+
+**Build an agent. Start it. Run `chert dev` to connect it to FaceTime.** You don't need
+a LiveKit account: [Chert includes LiveKit](/facetime/livekit) on every plan.
+You can make a study tutor, interview coach, language partner, or another voice
+agent using your own code and model provider, with audio or video.
+
+Install with `npm install -g @trychert/facetime@0.1.0-beta.22` for the version
+used in this guide.
+Browser sign-in, Chert's LiveKit rooms, loading your own LiveKit values from your
+agent folder, and diagnostics are available. Separate `chert setup` is
+optional; existing saved settings still take priority. **Both `chert dev` and
+`chert byor` support inbound FaceTime Audio and FaceTime Video without a webhook.**
+Use a video-enabled line and an agent configured for the media you need.
+
+| Workflow | Inbound media | Setup |
+| --- | --- | --- |
+| `chert dev --agent NAME` | Audio and video | Browser login; enrollment and activation are automatic for an eligible line. |
+| `chert byor` | Audio and video | Your session callbacks and [manual connector enrollment](/facetime-cli/manual-enrollment). |
+| `chert create-room` | Audio only | Specialized agent hook and manual enrollment; this legacy adapter's limit does not apply to `dev` or `byor`. |
+
+The [voice starter](/facetime-cli/build-agent) is audio-only. For a video agent,
+use `chert new my-video-agent --video` and the [video guide](/facetime-cli/video).
+Showing an avatar and seeing the caller's camera are separate agent capabilities.
+
+<CardGroup cols={2}>
+  <Card title="Build your first agent" icon="code" href="/facetime-cli/build-agent">
+    Create a complete JavaScript voice agent. No LiveKit account needed.
+  </Card>
+  <Card title="Connect and make a call" icon="phone" href="/facetime-cli/quickstart">
+    Install Chert, sign in, run two terminals, and test your agent.
+  </Card>
+  <Card title="Audio, video, and caller vision" icon="video" href="/facetime-cli/video">
+    Publish agent video and connect the caller's camera to your vision pipeline.
+  </Card>
+  <Card title="Projects and lines" icon="link" href="/facetime-cli/connect">
+    Understand access, line assignment, and optional saved settings.
+  </Card>
+  <Card title="Run a hackathon" icon="users" href="/facetime-cli/workshop">
+    Prepare accounts, allocate lines, and organize team handoffs.
+  </Card>
+</CardGroup>
+
+## How the pieces fit together
+
+| Piece | What it does | Where it runs |
+| --- | --- | --- |
+| Your agent | Listens, reasons, speaks, and optionally publishes or consumes video. | Your laptop for this guide; it can also be hosted. |
+| LiveKit | Carries the audio and video between the call and your agent. | Chert's LiveKit by default, or [your own project](/facetime/livekit#your-own-livekit). |
+| Chert CLI | Connects your assigned FaceTime line to the named agent. | Your laptop, alongside the agent. |
+| Chert FaceTime line | Receives the caller and bridges the call to LiveKit. | Chert's separately operated FaceTime infrastructure. |
+
+Your laptop does not become the FaceTime line. You install the CLI on the
+computer running the connector; installing this npm package on every line
+computer is not part of this workflow. **The CLI does not start your agent code.**
+
+## Project names and agent names are different
+
+| Name or credential | Example | Used for |
+| --- | --- | --- |
+| Chert project UUID | The UUID supplied by your organizer | Selects your Chert access and assigned FaceTime line. |
+| LiveKit URL, API key, and secret | Empty for Chert's LiveKit | Only for your own LiveKit project. Then the agent and the CLI use the same three values. |
+| Agent name | `team-otter-agent` | Tells `chert dev` which running agent gets the call. |
+
+In our starter, the code reads `AGENT_NAME=team-otter-agent`. With Chert's LiveKit,
+`chert dev` finds the running starter by that name on your machine. You do not
+create an agent entry in the dashboard for this local workflow.
+
+With your own LiveKit project, `npm start` registers the name with LiveKit as
+`ServerOptions.agentName`, and Chert uses LiveKit's dispatch API to reach it.
+
+Then run:
+
+```bash
+chert dev --agent team-otter-agent
+```
+
+Here `--agent` is the option and `team-otter-agent` is its value. **That value must
+exactly match the name of your running agent.** `AGENT_NAME` is a convention used by
+this starter, not an automatic LiveKit setting for every program. For an agent on your
+own LiveKit project, see
+[LiveKit's named dispatch documentation](https://docs.livekit.io/agents/server/agent-dispatch/).
+
+## What happens during a call
+
+1. Your starter runs and waits for `chert dev`.
+2. `chert dev` claims the selected Chert line and connects to your agent.
+3. Someone calls that line's FaceTime address. Chert makes a private room for the call, and your agent joins it.
+4. The caller and agent exchange audio and, on video calls, their configured video tracks through LiveKit and FaceTime.
+5. After hangup, your agent leaves and the room closes.
+6. Ctrl+C stops the connector and releases the line.
+
+With your own LiveKit project, your agent registers with LiveKit, and `chert dev` keeps a
+waiting room ready with your agent in it. After each call it removes that room and prepares
+a fresh one.
+
+A ready agent proves that it is connected. It does not prove model access or
+working call audio or video. Test conversation, each required video direction, and cleanup.
+
+## Advanced integrations
+
+Most developers should use `chert dev`. If your application must own
+session creation and cleanup, see [custom BYOR callbacks](/facetime-cli/byor).
+The separate [create-room adapter](/facetime-cli/create-room) requires a specific
+health/cancellation hook. Those integrations have their own manual enrollment
+and recovery workflow; students do not need them for this guide.

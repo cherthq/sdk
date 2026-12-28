@@ -1,0 +1,146 @@
+---
+title: "LiveKit for FaceTime calls"
+sidebarTitle: "LiveKit"
+description: "Chert includes LiveKit on every plan. Use Chert's private room for each call, or bring your own LiveKit project."
+---
+
+Your agent meets each FaceTime call in a LiveKit room. LiveKit carries the audio and video between them. Chert includes it on the free trial, Shared and Dedicated.
+
+| | Chert's LiveKit (default) | Your own LiveKit |
+|---|---|---|
+| Account | None | Your LiveKit project |
+| What you fill in | Nothing. Leave the LiveKit values empty. | The three LiveKit values |
+| Room | Chert makes a private room for each call | You make the rooms, or `chert dev` makes them in your project |
+| Cost of LiveKit | Included in your Chert plan | LiveKit bills you |
+
+Both work on every plan. You choose by what you send, so there is no setting to change.
+
+## Use Chert's LiveKit
+
+- **With the CLI:** leave `LIVEKIT_URL`, `LIVEKIT_API_KEY` and `LIVEKIT_API_SECRET` empty. Then [run the starter and `chert dev`](/facetime-cli/build-agent#choose-a-room).
+- **From your backend:** send `"livekit": "chert"` when you [place](#place-a-call) or [answer](#answer-a-call) a call, then [get the room](#get-the-room-of-a-call) for your agent.
+
+Each room belongs to one call. Stop your agent when the call ends. The room then closes, so you have nothing to delete.
+
+<a id="your-own-livekit" />
+
+## Use your own LiveKit
+
+Choose this when you need something from your own LiveKit project: its plan, region, recording or logs. A Dedicated project is the usual case. LiveKit bills you for what you use there.
+
+- **With the CLI:** fill in the three values in `.env.local`. All three must come from the same LiveKit project.
+- **From your backend:** send `livekit_url`, `participant_token` and `remote_participant_identity`. See [Bring Your Own Room](/facetime/bring-your-own-room).
+
+If you already send your own LiveKit values, nothing changes for you.
+
+<a id="limit" />
+
+## Which agents work with Chert's LiveKit
+
+A room token opens one call's room. It isn't a LiveKit API key.
+
+| Your agent | Chert's LiveKit |
+|---|---|
+| A starter from `chert new`, voice or video, or the [Python starter](/facetime-cli/build-agent#python) | Yes |
+| An agent that joins a room with a URL and a token | Yes |
+| A LiveKit worker that registers with an API key and secret, then waits for jobs | No. Use your own LiveKit project. |
+
+Other tools that ask for a LiveKit API key, such as LiveKit recording or an avatar plugin, also need your own project.
+
+## Use it from your backend
+
+Send every request with a [project key](/facetime/authentication) that has `facetime:write`.
+
+### Get the room of a call
+
+`POST /api/v1/calls/{call_id}/room` returns the room and a token for your agent. The request has no body.
+
+```bash
+curl --fail-with-body -X POST "https://app.chert.dev/api/v1/calls/$CALL_ID/room" \
+  -H "Authorization: Bearer $CHERT_API_KEY" \
+  -H "X-Chert-Project-Id: $PROJECT_ID"
+```
+
+```json
+{
+  "data": {
+    "provided_by": "chert",
+    "livekit_url": "wss://<Chert's LiveKit address>",
+    "room": "chert-room-<id>",
+    "agent": { "identity": "chert-agent-<id>", "token": "<token for your agent>" },
+    "bridge": { "identity": "chert-bridge-<id>", "token": "<token for Chert's bridge>" },
+    "admin_token": "<token to manage this room>",
+    "expires_at": "2026-12-28T21:00:00.000Z"
+  },
+  "request_id": "<request ID>"
+}
+```
+
+| Field | What to do with it |
+|---|---|
+| `livekit_url`, `agent.token` | Give both to your agent. It joins the room with them. |
+| `room` | The room's name. Read it from here. Don't build it from the call ID. |
+| `bridge.identity` | The participant that carries the caller. Subscribe to its [tracks](/facetime/bring-your-own-room#tracks). |
+| `bridge.token` | Leave it alone when you send `"livekit": "chert"`. Chert makes its own. |
+| `admin_token` | Optional. It lists participants and sets metadata in this room only. |
+| `expires_at` | The tokens stop working at this time, two hours after you ask. |
+
+The room closes when nobody joins for five minutes, or one minute after the last participant leaves. If that happens during a live call, ask again: the room opens again with new tokens. Keep the tokens on your backend and out of your logs.
+
+### Place a call
+
+Send `"livekit": "chert"` in place of `livekit_url`, `participant_token` and `remote_participant_identity`. Sending both answers `422`.
+
+```http
+POST https://app.chert.dev/api/v1/calls
+Authorization: Bearer <project API key>
+X-Chert-Project-Id: <project UUID>
+Idempotency-Key: <unique create key, 8-200 characters>
+Content-Type: application/json
+
+{
+  "direction": "outbound",
+  "mode": "customer_managed",
+  "line_id": "<line UUID>",
+  "destination": "+15551234567",
+  "destination_type": "phone",
+  "media": { "audio": true, "video": false },
+  "livekit": "chert"
+}
+```
+
+The answer is `201` with the call:
+
+```json
+{
+  "data": { "id": "<call UUID>", "status": "allocating" },
+  "request_id": "<request ID>"
+}
+```
+
+1. [Get the room](#get-the-room-of-a-call) with `data.id` right away.
+2. Join your agent with `livekit_url` and `agent.token`. Publish its audio, and keep it silent. Chert calls the person only when your agent's audio is in the room, and waits about 10 seconds for it. Without it, nobody is called and the call ends with `terminal_detail: bridge_expected_track_timeout`.
+3. Greet on `bridge_ready`. See [Outbound](/facetime/outbound#3-wait-for-answer-then-greet).
+
+A `202` with `queued: true` means the call is [waiting for a busy shared line](/facetime/limits#waitlists-queues-and-group-capacity). It has no room until it has a call ID.
+
+### Answer a call
+
+When `call.incoming` reaches your webhook, take `data.call_id` from it and [get the room](#get-the-room-of-a-call). Start your agent, then answer within the decision deadline, five seconds by default. Your agent has about 10 seconds to join.
+
+```json
+{ "action": "accept", "livekit": "chert" }
+```
+
+Leave out the three LiveKit fields. If you can't get the room, answer `{ "action": "decline" }` or accept with your own LiveKit room. See the [inbound flow](/facetime/bring-your-own-room#inbound-flow) for the event and how to decline.
+
+### Errors
+
+| Code | HTTP | What to do |
+|---|---|---|
+| `chert_rooms_unavailable` | `404` | Chert's LiveKit is off right now. Try again later, or send your own LiveKit values. An incoming call that you accept with `"livekit": "chert"` is declined. |
+| `chert_room_not_opened` | `503` | Chert's LiveKit didn't open the room, and nobody was called. Send the request again. An incoming call that you accept with `"livekit": "chert"` is declined. |
+| `call_ended` | `409` | The call is over, so it has no room. Place or wait for a new call. |
+| `call_uses_own_livekit` | `409` | This outbound call didn't start with `"livekit": "chert"`. Its audio goes where you sent it when you started the call. |
+
+`GET /api/v1/allowance` returns `chert_rooms: true` while Chert's LiveKit is on.

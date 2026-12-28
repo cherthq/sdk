@@ -1,0 +1,233 @@
+---
+title: "Send a message in an iMessage chat"
+sidebarTitle: "Send a message"
+description: POST /api/v1/chats/:id/messages - send a follow-up in an existing chat.
+icon: paper-plane
+---
+
+import NotAvailableYet from '/snippets/not-available-yet.mdx';
+
+Sends a follow-up in an existing chat. This is a chat-scoped route: `{id}` is the `chat_id`, not a `message_id`.
+
+<Warning>
+The body is wrapped in `message`. Top-level `parts` will be rejected.
+</Warning>
+
+For group chats, [create the group](/api/group-chats/create) with a text-only `POST /api/v1/chats` call
+first. Send media and rich links through this follow-up endpoint after the
+group chat exists.
+
+## Request
+
+```bash
+curl -X POST https://console.chert.dev/api/v1/chats/$CHAT_ID/messages \
+  -H "Authorization: Bearer $CHERT_SIGNING_SECRET" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "message": {
+      "parts": [{ "type": "text", "value": "How about 3pm PT?" }],
+      "idempotency_key": "followup-2026-05-01-002"
+    }
+  }'
+```
+
+## Send media
+
+Upload first, then reference the `attachment_id`.
+
+```json
+{
+  "message": {
+    "parts": [
+      { "type": "text", "value": "See attached." },
+      { "type": "media", "attachment_id": "9f3b27a8c14d4a6f8e2b91d4c5e6f7a8" }
+    ]
+  }
+}
+```
+
+## Send a rich link
+
+The `rich_link` part shape is the same on every Chert sender line. The rich link is rendered as its own preview bubble. If a rich preview cannot be generated, the URL may be delivered as plain text instead.
+
+```json
+{
+  "message": {
+    "parts": [
+      { "type": "text", "value": "Leaving this here." },
+      { "type": "rich_link", "url": "https://example.com/demo" }
+    ]
+  }
+}
+```
+
+Optional fields: `title`, `summary`, `image_url`, `icon_url`.
+
+## Send media with a rich link
+
+This is the recommended shape for review-request messages that include a
+personalized image and a previewed URL.
+
+```json
+{
+  "message": {
+    "parts": [
+      { "type": "media", "attachment_id": "9f3b27a8c14d4a6f8e2b91d4c5e6f7a8" },
+      { "type": "text", "value": "Hi Marcus, this is Todd from Texas Prime Plumbing. I would really appreciate a Google review." },
+      { "type": "rich_link", "url": "https://search.google.com/local/writereview?placeid=..." }
+    ]
+  }
+}
+```
+
+## Answer a message
+
+<NotAvailableYet />
+
+Set `message.reply_to` to show your text as an inline reply under a message of the
+same chat. `message_id` is the id that a send returned, or `data.message.id` from a
+`message.received` event.
+
+```json
+{
+  "message": {
+    "parts": [{ "type": "text", "value": "Yes, 3pm works." }],
+    "reply_to": { "message_id": "0D36042D-C551-4CB4-9BE7-853832D6F2FE" },
+    "idempotency_key": "reply-2026-12-23-001"
+  }
+}
+```
+
+## Add an effect
+
+**Dedicated, on most lines.** Set `message.effect` to play a screen or bubble effect with the text.
+
+```json
+{
+  "message": {
+    "parts": [{ "type": "text", "value": "Congratulations!" }],
+    "effect": { "kind": "screen", "name": "confetti" }
+  }
+}
+```
+
+| `kind` | `name` |
+|---|---|
+| `screen` | `balloons`, `celebration`, `confetti`, `echo`, `fireworks`, `hearts`, `lasers`, `shooting_star`, `spotlight` |
+| `bubble` | `slam`, `loud`, `gentle`, `invisible_ink` |
+
+A text with a blank line goes out as several bubbles. The effect plays with the last one.
+
+`reply_to` and `effect` need exactly one text part. On a line without the feature, the call returns `422` with code `4099` and nothing is sent. Send
+the message again without the field. `capabilities` in
+[List phone numbers](/api/phone-numbers) names `inline_replies` and `effects` when a line
+supports them.
+
+## Send a sticker
+
+<NotAvailableYet />
+
+Set `sticker` to `true` on a media part. The picture goes out as an iMessage sticker,
+in its own bubble.
+
+```json
+{
+  "message": {
+    "parts": [{ "type": "media", "attachment_id": "YOUR_ATTACHMENT_ID", "sticker": true }]
+  }
+}
+```
+
+- The file is a PNG, GIF or JPEG of at most 500 KB. Each side is 100 to 618 pixels. A PNG with
+  a clear background looks best.
+- The sticker is the only part of the message, without `reply_to` and `effect`.
+- It works in one-to-one chats. On a line without stickers the picture goes out as an ordinary
+  image, and the answer carries `warnings: ["sticker_sent_as_image"]`. `capabilities` in
+  [List phone numbers](/api/phone-numbers) names `stickers` when a line supports them.
+
+To put a sticker on a message, see [React with a sticker](/api/messages/react#react-with-a-sticker).
+
+## Send an app card
+
+<NotAvailableYet />
+
+An app card is a bubble with a picture, texts and a link, under the name of your own iMessage
+app. You can change it later: an order goes from "Cooking" to "On its way" and the chat shows
+the new card in place of the old one. See [App cards](/api/chats/app-cards).
+
+## Response
+
+The route answers HTTP `202` with `status: "queued"`, and the message goes out in the background. Read the result with `GET /api/v1/messages/{id}`, or subscribe to [`message.sent` and `message.failed`](/api/receiving-replies#event-types).
+
+```json
+{
+  "message": {
+    "id": "46eb1003c8b54b7ea8f1c2b03e9a7d12",
+    "chat_id": "0f2d3c1a-8b4e-4f6a-90d2-1a3b4c5d6e7f",
+    "parts": [{ "type": "text", "value": "How about 3pm PT?" }],
+    "status": "queued",
+    "direction": "outbound",
+    "created_at": "2026-05-01T14:30:00Z",
+    "delivered_at": null,
+    "read_at": null,
+    "service": "unknown"
+  },
+  "status": "queued"
+}
+```
+
+The returned `message.id` is the id to pass to message-scoped actions such as
+[`POST /api/v1/messages/{id}/react`](/api/messages/react).
+
+## Follow-up limit
+
+Until the contact replies in a chat, this route sends at most three follow-ups
+after the opening message. Follow-ups sent through other send routes to the
+same chat count too; failed sends do not. The next request returns HTTP `429`:
+
+```json 429 Too Many Requests
+{
+  "success": false,
+  "error": {
+    "status": 429,
+    "code": 1007,
+    "message": "contact has not replied yet; wait for an inbound reply before sending more follow-up messages",
+    "retryable": true
+  },
+  "trace_id": "..."
+}
+```
+
+Do not retry it. No retry succeeds until a `message.received` event arrives
+for this chat; after the contact's first reply the limit no longer applies to
+the chat. The response carries `retryable: true` and no `retry_after`, so on
+this route treat code `1007` as the follow-up limit and stop sending to that
+chat instead of backing off. A tapback from the contact does not count as a
+reply.
+
+## Fields
+
+| Field | Required | Notes |
+|---|---|---|
+| Path `id` | Yes | The `chat.id` returned by [`POST /api/v1/chats`](/api/chats/create). Do not pass `message.id` or `convo_id` here. |
+| `message.parts` | Yes | Array of `text`, `media`, and `rich_link` parts. Text parts use `value`; media parts reference an uploaded `attachment_id`; rich-link parts use `{ "type": "rich_link", "url": "https://..." }`. |
+| `message.idempotency_key` | No | Retry key for your account. The same key and body returns the recorded answer and does not send again. The same key with a different body is `409` with code `1012`. Without a key, an identical request in the same 15-minute window also returns the first answer, so give each message its own key when you mean to send the same text twice. |
+| `message.reply_to` | No | `{ "message_id": "..." }`: the message of this chat that your text answers. See [Answer a message](#answer-a-message). |
+| `message.effect` | No | `{ "kind": "screen", "name": "confetti" }`. See [Add an effect](#add-an-effect). |
+| `override_opt_out` | No | Top level, next to `message`. `true` sends one message to a person who wrote STOP. See [Opt-outs](/api/opt-outs). |
+
+## See also
+
+- [Create a chat](/api/chats/create)
+- [Attachments](/api/attachments)
+- [List messages](/api/chats/list-messages)
+
+## Native text styles
+
+[Text formatting](/api/text-formatting) adds `text_decorations` to one text part
+on enabled preview lines. Use an existing phone-addressed iMessage direct chat
+and the preview's idempotency contract. Plain text, media, and rich-link examples
+above do not automatically enable decorated messages.
+
+[Mentions and animated text](/api/mentions-and-animated-text) adds `mentions` and
+`text_animations` to one text part on a line that supports them.

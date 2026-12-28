@@ -1,0 +1,167 @@
+---
+title: "iMessage API quickstart"
+sidebarTitle: "Quickstart"
+description: From signed-in console to a delivered iMessage in five minutes.
+icon: bolt
+---
+
+<Note>
+**Dedicated with a linked messaging account.** This guide uses the console Messaging API and tenant credentials. Free and Shared projects [poll the Shared inbox](/api/shared-messages). See [Which line and API do I need?](/choose-line).
+</Note>
+
+<Note>
+**A textable number, not a chat button.** Chert gives your agent a phone number that people text from their own Messages app. Apple Messages for Business is a different product: a branded chat that a customer opens from Apple entry points, such as Maps or a button on your website, through an approved provider. It does not give your agent a phone number.
+</Note>
+
+This guide walks you from the Chert console to a live iMessage. By the end you'll have your tenant slug, signing secret, and one phone number from your project, plus a working `curl` send.
+
+If you'd rather hand the API to an LLM, [skip to the agent path](#hand-off-to-an-ai-agent) — copy one markdown blob from the console and paste it into Claude Code or Cursor.
+
+## Before you begin
+
+- A project that your Google account is a member of. To check, open `https://console.chert.dev/?project=<project-id>` and sign in. **Access not granted** means that this Google account is not a member. Sign out and use the account that is. No project yet? [Start here](/quickstart).
+- `curl` and a terminal.
+
+## 1. Pull your credentials from the console
+
+Open your project in the Chert console, at `https://console.chert.dev/?project=<project-id>`.
+
+Three things you'll need, all visible from the project's sidebar:
+
+| What | Where to find it | Example |
+|---|---|---|
+| **Tenant slug** | API keys page → "Tenant slug" column | `acme-7a3f` |
+| **Signing secret** | API keys page → "Reveal" on the row matching your tenant | `8f2c9d…` (64 hex characters) |
+| **Phone number** | Phone numbers page → any active line in your project | `+14155550100` |
+
+<Note>
+Any member of the project can show the signing secret again with **Reveal** on the API keys page. **Rotate** on the same page makes a new secret, and the old one stops working immediately.
+</Note>
+
+You can also confirm your tenant identity any time:
+
+```bash
+curl https://console.chert.dev/api/v1/whoami \
+  -H "Authorization: Bearer $CHERT_SIGNING_SECRET"
+```
+
+The response has `tenant_slug`, `label`, `is_active` and `phone_number`.
+
+## 2. Send your first message
+
+Bearer auth is the simplest mode — single-tenant accounts don't need any other header.
+
+<CodeGroup>
+```bash curl
+curl https://console.chert.dev/api/v1/send \
+  -H "Authorization: Bearer $CHERT_SIGNING_SECRET" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "phone": "+14155551234",
+    "body": "Hi Sam — testing Chert."
+  }'
+```
+
+```js Node.js
+const res = await fetch("https://console.chert.dev/api/v1/send", {
+  method: "POST",
+  headers: {
+    "authorization": `Bearer ${process.env.CHERT_SIGNING_SECRET}`,
+    "content-type": "application/json",
+  },
+  body: JSON.stringify({
+    phone: "+14155551234",
+    body: "Hi Sam — testing Chert.",
+  }),
+})
+console.log(await res.json())
+```
+
+```python Python
+import os, requests
+
+r = requests.post(
+    "https://console.chert.dev/api/v1/send",
+    headers={
+        "authorization": f"Bearer {os.environ['CHERT_SIGNING_SECRET']}",
+        "content-type": "application/json",
+    },
+    json={"phone": "+14155551234", "body": "Hi Sam — testing Chert."},
+)
+print(r.json())
+```
+</CodeGroup>
+
+A successful send returns:
+
+```json Response
+{
+  "status": "sent",
+  "message_id": "46eb1003c8b54b7ea8f1c2b03e9a7d12",
+  "lead_id": "0f2d3c1a-8b4e-4f6a-90d2-1a3b4c5d6e7f",
+  "chat_id": "0f2d3c1a-8b4e-4f6a-90d2-1a3b4c5d6e7f",
+  "lead_created": true,
+  "convo_id": "8c1a9d2e-3b4f-4a5e-b6c7-d8e9fa0b1c2d",
+  "phone_line_id": "2a4b6c8d-0e1f-4a3b-8c5d-7e9f1a2b3c4d",
+  "recipient_imessage": "yes"
+}
+```
+
+Treat ids as opaque strings. `message_id` is the Chert send id to reuse with message-scoped endpoints such as delivery lookup, reactions, and edits.
+
+<Note>
+Route ids are scoped by the resource in the path: `/chats/{id}/messages` uses a `chat_id`; `/messages/{id}` and `/messages/{id}/react` use a `message_id`. In the `/send` response, `chat_id` is the id for chat-scoped routes, and `lead_id` is the same id. `convo_id` is kept for compatibility and is not the id to put in `/chats/{id}`.
+</Note>
+
+## 3. Confirm delivery
+
+Look up one message by `message_id`:
+
+```bash
+curl "https://console.chert.dev/api/v1/messages/46eb1003c8b54b7ea8f1c2b03e9a7d12" \
+  -H "Authorization: Bearer $CHERT_SIGNING_SECRET"
+```
+
+You'll see status, timestamps, and the conversation it landed in.
+
+## 4. Stream replies
+
+Open the SSE feed in another terminal. New events arrive as `data:` lines as they happen:
+
+```bash
+curl -N https://console.chert.dev/api/v1/events/stream \
+  -H "Authorization: Bearer $CHERT_SIGNING_SECRET"
+```
+
+Reply from the recipient device. You'll see a `message.received` event within seconds.
+
+For production, register a real webhook URL — see [Receiving replies](/api/receiving-replies).
+
+## Hand off to an AI agent
+
+If you're driving Chert from Claude Code, Cursor, or another agent loop:
+
+1. In the console, open the **Documentation** tab inside your project.
+2. Click **Copy markdown** at the top of the "Markdown reference" card. The blob already has your live tenant slug, signing secret, project id, and a curl example for listing your phone numbers — pre-substituted.
+3. Paste it into your agent. Ask it to build whatever you want — first message, bot loop, attachment sender, group chat.
+
+The same Documentation tab also exposes a **Test-agent prompt** card — a self-contained brief that stands up a working iMessage bot (tapbacks, typing, attachments, contact card) in under 10 minutes. Treat the embedded credentials as sensitive.
+
+## What's next
+
+| Goal | Read |
+|---|---|
+| Sign requests with HMAC for production | [Authentication](/api/authentication) |
+| Send multi-part messages, group chats, attachments | [Create a group](/api/group-chats/create) |
+| Wire a production webhook receiver | [Receiving replies](/api/receiving-replies) |
+| Look up an error code | [Errors](/api/errors) |
+
+## Programmatic registration (advanced)
+
+If you don't have a console account yet — for example, an end-user-driven agent — you can register a tenant over HTTP. Send `POST /api/v1/register` with `{ "email": "you@example.com" }` and no credentials. The response has `tenant_slug` and `signing_secret`. Until you open the link in the verification email, which works for 24 hours, other calls answer `403` with code `2007`.
+
+## See also
+
+- [Authentication](/api/authentication)
+- [Sending](/api/sending)
+- [Phone numbers](/api/phone-numbers)

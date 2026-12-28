@@ -1,0 +1,157 @@
+---
+title: "Rename an iMessage group chat"
+sidebarTitle: "Rename a group"
+description: "PUT /api/v1/chats/:id — change a group chat's display name or icon."
+icon: "pen-to-square"
+---
+
+import NotAvailableYet from '/snippets/not-available-yet.mdx';
+
+<NotAvailableYet />
+
+<Note>
+**Auth.** HMAC v1 or bearer token — see [Authentication](/api/authentication).
+**Status.** Not available yet · **Idempotent:** Yes (last write wins).
+</Note>
+
+<Note>
+**Support depends on the phone line.** A line that can do this has `group_changes` in the `capabilities` of [your phone numbers](/api/phone-numbers). Another line returns `4099` or `4001`, a Shared line returns `2005`, and the group does not change. See [Lines, results and events](/api/group-chats/changes).
+</Note>
+
+Renames a group chat or sets its group icon. Supplying both fields in one call applies the name first, then the icon. The line pinned to this chat handles the operation. Direct messages do not support these fields and return `1006`.
+
+## Request
+
+`PUT /api/v1/chats/{id}`
+
+<RequestExample>
+
+```bash cURL
+curl -X PUT https://console.chert.dev/api/v1/chats/ch_01H... \
+  -H "x-chert-tenant: $TENANT" \
+  -H "x-chert-signature: v1,$TS,$SIG" \
+  -H "content-type: application/json" \
+  -d '{
+    "display_name": "Acme launch crew",
+    "group_chat_icon": "https://cdn.example.com/acme-icon.png"
+  }'
+```
+
+```js Node.js
+const ts = Math.floor(Date.now() / 1000)
+const body = JSON.stringify({
+  display_name: "Acme launch crew",
+  group_chat_icon: "https://cdn.example.com/acme-icon.png",
+})
+const sig = crypto.createHmac("sha256", SIGNING_SECRET).update(`${ts}.${body}`).digest("hex")
+const res = await fetch(`https://console.chert.dev/api/v1/chats/${chatId}`, {
+  method: "PUT",
+  headers: {
+    "Content-Type": "application/json",
+    "x-chert-tenant": TENANT_SLUG,
+    "x-chert-signature": `v1,${ts},${sig}`,
+  },
+  body,
+})
+```
+
+```python Python
+import hmac, hashlib, json, time, requests
+ts = int(time.time())
+body = json.dumps({
+    "display_name": "Acme launch crew",
+    "group_chat_icon": "https://cdn.example.com/acme-icon.png",
+})
+sig = hmac.new(SIGNING_SECRET.encode(), f"{ts}.{body}".encode(), hashlib.sha256).hexdigest()
+r = requests.put(
+    f"https://console.chert.dev/api/v1/chats/{chat_id}",
+    headers={
+        "Content-Type": "application/json",
+        "x-chert-tenant": TENANT_SLUG,
+        "x-chert-signature": f"v1,{ts},{sig}",
+    },
+    data=body,
+)
+```
+
+</RequestExample>
+
+## Response
+
+<ResponseExample>
+
+```json 200 OK
+{
+  "chat": {
+    "id": "ch_01H...",
+    "display_name": "Acme launch crew",
+    "handles": [
+      { "service": "imessage", "address": "+14155550123" },
+      { "service": "imessage", "address": "+14155550200" }
+    ],
+    "is_group": true,
+    "service": "imessage",
+    "health_score": null,
+    "created_at": "2026-12-01T12:00:00Z"
+  }
+}
+```
+
+</ResponseExample>
+
+### Path parameters
+
+<ParamField path="id" type="string" required>
+Chat identifier (`ch_…`).
+</ParamField>
+
+<ParamField header="Idempotency-Key" type="string">
+A key of your own for this change, 1 to 128 printable ASCII characters. The same request with the same key never changes the group twice. See [Try again safely](/api/group-chats/changes#try-again-safely).
+</ParamField>
+
+### Body
+
+<ParamField body="display_name" type="string">
+New display name for the group. Trimmed; must be non-empty if present, on one line, at most 1,024 characters.
+</ParamField>
+
+<ParamField body="group_chat_icon" type="string | null">
+HTTPS URL of the new group icon: a still JPEG or PNG image of 2 MiB or less, each side 128 to 4,096 pixels. `null` removes the icon.
+</ParamField>
+
+A line can also answer `202` with `{ "chat_id": "...", "status": "accepted" }`: Messages accepted the change and does not show it yet. See [What the answer means](/api/group-chats/changes#what-the-answer-means).
+
+### Response fields
+
+<ResponseField name="chat" type="object">
+The chat with its new `display_name`. The icon is not in the chat object.
+</ResponseField>
+
+## Errors
+
+| Code | HTTP | When |
+|---|---|---|
+| `1001` | 400 | Neither `display_name` nor `group_chat_icon` is present. |
+| `1002` | 400 | The name or the icon address cannot be used, or the image has the wrong size in pixels. |
+| `1004` | 400 | Invalid JSON body. |
+| `1006` | 400 | Chat is a direct message — only group chats support display name + icon. |
+| `1012` | 409 | The group or the line does not permit the change now, or the `Idempotency-Key` was used for another change. |
+| `2002` | 404 | Chat not found. |
+| `2005` | 403 | The phone line is a Shared line, or another account uses the group. |
+| `3002` | 503 | The phone line is not ready. Nothing changed. Try again. |
+| `4001` | 502 | The change failed. |
+| `4099` | 501 | The phone line cannot change groups. |
+| `4099` | 422 | Group is missing its chat key or has no pinned line. |
+| `4103` | 502 | The result is not known. Ask again with the same `Idempotency-Key`. |
+| `5002` | 413 | The image is larger than 2 MiB. |
+| `5003` | 415 | The image is not a still JPEG or PNG. |
+
+If the name is changed and the icon is not, the call returns the error of the icon. The name stays changed.
+
+See the full [error code reference](/api/errors).
+
+## See also
+
+- [Lines, results and events](/api/group-chats/changes)
+- [Add a participant](/api/group-chats/add-participant)
+- [Create a group](/api/group-chats/create)

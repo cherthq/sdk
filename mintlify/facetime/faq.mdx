@@ -1,0 +1,112 @@
+---
+title: "FaceTime API FAQ"
+sidebarTitle: "FAQ"
+description: "Common product and integration questions."
+---
+
+See [Shared setup](/facetime-cli/existing-project), [joining](/facetime/join-by-text) and [troubleshooting](/facetime/troubleshooting).
+
+<Accordion title="Can our own agent use a Chert-operated FaceTime line?">
+Yes. Chert runs the line and makes a private [LiveKit room](/facetime/livekit) for each call. Your agent joins that room with a token from Chert. You don't need a Chert-managed Assistant. To use your own LiveKit project instead, see [Bring Your Own Room](/facetime/bring-your-own-room).
+</Accordion>
+
+<Accordion title="Does our agent receive the caller's camera?">
+Yes, on FaceTime Video calls with caller capture enabled on the assigned line's worker. The bridge publishes `facetime-remote-video` alongside `facetime-remote-audio`. Subscribe to both and connect the video frames to your agent's vision pipeline. This works with the CLI or a webhook; the CLI's video starter publishes a face but does not consume caller video by default. See [Caller vision](/facetime-cli/video#caller-vision). Audio-only calls do not include caller video.
+</Accordion>
+
+<Accordion title="Does video require a webhook, or can we use the CLI?">
+Both `chert dev` and `chert byor` support inbound FaceTime Audio and Video without a webhook. `chert dev --agent NAME` uses browser login and handles connector enrollment automatically for an eligible line. Custom `chert byor` callbacks use manual enrollment. Only the specialized `chert create-room` adapter is audio-only. See the [CLI video guide](/facetime-cli/video).
+</Accordion>
+
+<Accordion title="How many teams can call at once?">
+One active call per line by default. N separate, ready lines support up to N simultaneous calls, subject to your agent and LiveKit capacity. Some Dedicated numbers can take up to three calls at once. Check your lines on the **Lines** page of the [Chert app](https://app.chert.dev). Teams can share fewer lines through sequential slots. See [Limits and readiness](/facetime/limits).
+</Accordion>
+
+<Accordion title="Do I need a LiveKit account?">
+No. Chert includes LiveKit on the free trial, Shared and Dedicated. Leave the LiveKit values empty and Chert makes a room for each call. You need your own LiveKit project only for a worker that registers with a LiveKit API key, or if you want your own LiveKit plan, region, recording or logs. LiveKit bills you for that project. See [LiveKit for FaceTime calls](/facetime/livekit).
+</Accordion>
+
+<Accordion title="What do we need for a demo?">
+You need Chert project access, a provisioned FaceTime line, and a running agent. With [`chert dev`](/facetime-cli/quickstart), the CLI handles rooms and call tokens without a webhook. For your own session lifecycle, use [BYOR callbacks](/facetime-cli/byor) or an HTTPS decision webhook. Configure the agent and line for the required audio/video directions, then rehearse a live call before the demo.
+</Accordion>
+
+<a id="caller-installation" />
+
+<Accordion title="Does the caller need to install anything?">
+No. Any iPhone, iPad, or Mac with FaceTime works. That is the point.
+
+</Accordion>
+
+<a id="multiple-lines" />
+
+<Accordion title="Can one assistant serve multiple lines?">
+Yes. Each line resolves the assistant's active published version independently.
+
+</Accordion>
+
+<a id="switch-assistant" />
+
+<Accordion title="Can I switch a line's assistant mid-day?">
+Yes. Assign another assistant or publish a new version; it takes effect on the next call. Active calls never change mid-call.
+
+</Accordion>
+
+<a id="endpoint-down" />
+
+<Accordion title="What if my BYOR call.incoming endpoint is down?">
+If the connection fails or your endpoint answers with an error status, Chert declines the call right away. If your endpoint is slow, Chert declines at the response deadline. The caller experiences a normal unanswered or busy call.
+
+</Accordion>
+
+<a id="audio-only" />
+
+<Accordion title="Are audio-only agents supported?">
+Yes. FaceTime Audio uses the same assistant; the avatar is simply not rendered.
+
+</Accordion>
+
+<a id="custom-voice-llm" />
+
+<Accordion title="Can I run my own voice or LLM but use Chert's avatar?">
+Not currently. BYOR gives you full control by bringing the entire agent; Managed Assistants uses Chert's managed stack end-to-end.
+
+</Accordion>
+
+<a id="design-partner-access" />
+
+<Accordion title="How do I get a FaceTime line?">
+Sign in at [app.chert.dev](https://app.chert.dev) or run `chert onboard`.
+Onboarding verifies your phone, assigns a line, and starts the free trial. Use
+billing in the app, or `chert plan`, to move to Shared or Dedicated.
+
+</Accordion>
+
+<Accordion title="Can an agent join or start a FaceTime group call?">
+Yes. Group calling is generally available on Free, Shared, and Dedicated lines.
+Send a `recipients` array to the Calls API; no iMessage group chat is needed.
+Free and Shared require current phone verification for every recipient. Dedicated
+lines follow their configured recipient policy. One group uses one line slot.
+FaceTime-link joining is enabled separately. See [Group calls and links](/facetime/group-calls).
+</Accordion>
+
+<Accordion title="Does each person in a group get a separate audio track?">
+No. Your agent receives everyone through one mixed `facetime-remote-audio` track.
+FaceTime group members are not separate LiveKit participants. Chert does not
+provide speaker identities; speaker recognition or diarization must be supplied
+by your agent and is not a verified mapping to a person's name or phone number.
+See [Group audio](/facetime/group-calls#audio-and-speaker-identification).
+</Accordion>
+
+<Accordion title="Which version do I need for group calling?">
+Group calling uses the existing Calls API with a `recipients` array, so it does
+not depend on a CLI or SDK version. Follow the
+[group-call example](/facetime/group-calls#start-a-group-call). A line that
+cannot take a group at that moment answers `facetime_group_unavailable`.
+</Accordion>
+
+<Accordion title="Does the SDK support outbound calls?">
+Yes. The JavaScript/TypeScript SDK includes `ChertControlPlane.createCall`,
+`getCall`, `getCallEvents`, and `endCall`. These library methods are distinct from
+the `chert-sdk` shell commands. The line still needs the requested capabilities.
+See [Personal-agent integration](/facetime-cli/personal-agent).
+</Accordion>

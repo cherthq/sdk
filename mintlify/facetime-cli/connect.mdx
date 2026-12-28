@@ -1,0 +1,105 @@
+---
+title: "FaceTime CLI projects and lines"
+sidebarTitle: "Projects and lines"
+description: "Know what your organizer sets up and what you configure on your own computer."
+---
+
+You need one Chert project with a FaceTime line. [LiveKit is included](/facetime/livekit),
+so you don't need a LiveKit project.
+
+## Self-serve setup
+
+For a new personal project, use the [Chert app](https://app.chert.dev) or
+`chert onboard` to sign in, verify your phone, and request an eligible line.
+Onboarding can offer a demo and agent setup; allocation depends on capacity and
+plan. `chert login` connects this computer to an existing project instead.
+
+For a workshop or an existing customer line, follow the organizer path below.
+Do not create another project when an existing allocation is waiting or needs
+attention. See [Dashboard](/facetime/dashboard) for verification and billing.
+
+## Chert setup: organizer or project administrator
+
+Before a student starts, the organizer must arrange:
+
+1. A Chert account with **owner or admin** access to the intended workshop project.
+   The current CLI cannot claim a line with the `member` role.
+2. **Exactly one assigned FaceTime line** in that Chert project. If none is
+   assigned, get one with `chert onboard` or in the [Chert app](https://app.chert.dev);
+   installing the CLI does not create one.
+3. In the [FaceTime dashboard](https://app.chert.dev), verify the selected
+   line under **Lines**: inbound policy **customer decides**
+   (`customer_decides`) and **no default hosted assistant**. Coordinate this change
+   with the line owner before using a line that serves other traffic.
+4. Confirm the line is online, supports the intended audio and video directions, and is reserved
+   for the team. An available line is not necessarily ready to answer.
+5. Give the student the Chert project name and UUID, actual FaceTime address, and
+   testing time slot. See the [organizer checklist](/facetime-cli/workshop).
+
+The workshop connection steps below use access arranged by the organizer; they
+do not create another project or line. Use self-serve onboarding only for a new setup.
+The [dashboard guide](/facetime/dashboard) explains the project surfaces.
+
+## LiveKit setup: each team
+
+There is nothing to set up. Leave the three LiveKit values in `.env.local` empty, and
+Chert makes a private room for each call. See [Choose a room](/facetime-cli/build-agent#choose-a-room).
+
+To use [your own LiveKit project](/facetime/livekit#your-own-livekit) instead, put its URL,
+API key, and API secret privately in `.env.local`. Use the same values for the agent
+and the Chert CLI. A LiveKit project does not create a Chert line or grant Chert access,
+and its name does not need to match your Chert project.
+
+## Connect your computer: each student/operator
+
+Once Chert access is assigned and CLI beta.22 is installed, run these from your
+agent folder, which holds `.env.local`:
+
+```bash
+chert login --device --backend https://app.chert.dev
+chert whoami
+chert doctor
+```
+
+Approve browser login for the assigned **Chert** project. Browser login lasts
+30 days and is scoped to that project. `dev` and `doctor` read this folder's
+`.env.local` (or `.env`); no separate setup is needed.
+A Chert UUID is not a LiveKit project name or API key.
+
+To run from another folder, optionally save defaults:
+
+```bash
+chert setup --env-file /absolute/path/to/.env.local --project PROJECT_UUID
+```
+
+Replace `PROJECT_UUID` with the approved Chert project's UUID. Saved defaults
+retain priority over folder loading. See [credential loading](/facetime-cli/commands#credential-loading).
+
+| Action | Effect |
+| --- | --- |
+| `chert login` | Authorizes this computer for the selected Chert project. |
+| `chert setup` (optional) | Saves the project UUID and absolute env-file path locally. It saves no credential values from that file and does not activate a line. |
+| `chert doctor` | Checks access, line availability, connectivity and LiveKit. |
+| `chert dev --agent NAME` | Enrolls and activates a connector for that line, then connects each call to the named agent. |
+| Ctrl+C in `chert dev` | Stops admission, attempts to finish cleanup, and releases the line. Wait for the result. |
+
+No manual `enroll` or `activate` command is needed for `chert dev`, for either
+FaceTime Audio or FaceTime Video. Neither call type requires a webhook. Video
+still requires an appropriately configured line and agent; see the
+[video guide](/facetime-cli/video).
+
+## Switch projects or hand off a line
+
+End the call and stop `chert dev`; wait for line release before another operator
+starts. To switch Chert projects, run `chert login` and approve the new project,
+then run from the new agent folder.
+If you have saved setup, clear it with `chert setup --clear` or replace it with
+the matching UUID and env-file path. Also remove stale shell LiveKit overrides.
+Changing `--project` alone cannot expand the scope of an existing browser login.
+
+Only one connected CLI and one active call can use a line at a time. Coordinate
+handoffs; `--takeover` replaces another session and is not a routine setup step.
+`chert setup --clear` removes saved defaults but does not sign you out or release
+an active line. Stop the connector before `chert logout`.
+
+For custom callback/hook connectors, use [manual enrollment](/facetime-cli/manual-enrollment).

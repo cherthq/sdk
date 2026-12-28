@@ -1,0 +1,118 @@
+---
+title: "Send an app card"
+sidebarTitle: "App cards"
+description: "Send a card of your own iMessage app, and change it later."
+icon: "credit-card"
+---
+
+import NotAvailableYet from '/snippets/not-available-yet.mdx';
+
+<NotAvailableYet />
+
+An app card is one iMessage bubble with a picture, up to six short texts and a link. It
+belongs to your own iMessage app. Send an update when something changes, and the new card takes
+the place of the old one in the chat.
+
+<Note>
+You need an iMessage app (a Messages extension) of your own in the App Store. A card carries the
+Apple developer team and the bundle id of that app. Use only your own: a card with the details of
+another app, or with a mistake in them, can arrive as plain text and gives no error. If you have
+no iMessage app, send a [rich link](/api/chats/send-message) instead.
+</Note>
+
+## What the person sees
+
+| The person | Sees |
+|---|---|
+| Has your app | The card. A tap opens your app with the link of the card. |
+| Does not have your app | The same card as a still picture with its texts. With `app_store_id`, Messages can offer the app. |
+
+Apple decides how a card is drawn. Some devices do not show the picture until the person has
+written in the chat, so put what matters in the texts.
+
+## Send a card
+
+`POST /api/v1/chats/{id}/messages`
+
+```json
+{
+  "message": {
+    "parts": [
+      {
+        "type": "app_card",
+        "app": { "name": "Shop", "team_id": "ABCDE12345", "bundle_id": "com.example.shop.messages" },
+        "url": "https://example.com/orders/12",
+        "caption": "Order 12",
+        "subcaption": "Cooking",
+        "image": { "attachment_id": "YOUR_ATTACHMENT_ID" }
+      }
+    ]
+  }
+}
+```
+
+The answer is `202` with `message.id`, as for every message. Keep that id for the updates.
+
+| Field | Required | What it is |
+|---|---|---|
+| `app.name` | Yes | The name of your app, at most 100 characters |
+| `app.team_id` | Yes | The 10 characters of your Apple developer team |
+| `app.bundle_id` | Yes | The bundle id of the Messages extension, not of the app around it |
+| `app.app_store_id` | No | The number of the app in the App Store, as text |
+| `url` | Yes | An `https` link of at most 2,048 characters. Your app gets it when the person taps the card. |
+| `caption`, `subcaption` | One text | The two lines on the left |
+| `trailing_caption`, `trailing_subcaption` | No | The two lines on the right |
+| `image_title`, `image_subtitle` | No | The two lines on the picture |
+| `image` | No | `attachment_id` or `url` of a PNG or JPEG of at most 1 MB, with sides of at most 4,096 pixels |
+| `summary` | No | The line for notifications. It can stay in the chat when a newer card takes the place of this one. Without it, the first text is used. |
+
+Each text is one line of at most 256 characters. A card needs one of the six texts; a picture
+alone is not enough.
+
+## Change a card
+
+Send a card with `updates` and the id of the card message, or of an update of it.
+
+```json
+{
+  "message": {
+    "parts": [
+      {
+        "type": "app_card",
+        "updates": "MESSAGE_ID_OF_THE_CARD",
+        "caption": "Order 12",
+        "subcaption": "On its way",
+        "summary": "Order 12 is on its way"
+      }
+    ]
+  }
+}
+```
+
+- An update is a new message with its own id, delivery and read status. It moves the card to the
+  bottom of the chat.
+- Wait for the `message.sent` event of the card before you send the first update.
+- An update shows only the texts and the picture that you send with it. Leave out `app`: it stays
+  the same. Without `url`, the link stays the same.
+- Send one update after the other, not two at the same time.
+- An update counts for the [follow-up limit](/api/chats/send-message#follow-up-limit).
+
+## What a line needs
+
+App cards work in one-to-one iMessage chats and only on lines that name `app_cards` in
+`capabilities` of [List phone numbers](/api/phone-numbers). The card is the only part of the
+message, without `reply_to` and `effect`. There is no change to SMS when a card cannot be sent.
+
+## Errors
+
+| Code | HTTP | When |
+| --- | --- | --- |
+| `1002` | 400 | A field of the card is missing or not allowed; the message names it |
+| `2003` | 404 | `updates` is not a sent message of this chat |
+| `4006` | 403 | The person wrote STOP |
+| `4099` | 422 | The line, a group chat or `POST /api/v1/chats` cannot take a card |
+| `5001`, `5002`, `5003` | 404, 413, 415 | The picture is missing, too large or of another type |
+
+After the `202`, a card that cannot go out gives a `message.failed` event with its code. Code
+`4103` means that the result is not known: the card may have gone out, so do not send it again
+before you look at the chat.

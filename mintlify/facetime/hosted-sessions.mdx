@@ -1,0 +1,30 @@
+---
+title: "FaceTime Hosted Sessions"
+sidebarTitle: "Hosted Sessions"
+description: "Proposed Chert-hosted rooms for customer participants."
+---
+
+<Warning>
+Hosted Sessions is a proposed integration model, not a verified production API contract. To connect your agent today, use the [LiveKit room](/facetime/livekit) that Chert makes for each call.
+</Warning>
+
+<a id="how" />
+
+## Proposed behavior
+
+Chert would create a room and issue a short-lived participant token for your human or software client, without a FaceTime call. Today every room belongs to one FaceTime call.
+
+<a id="outbound" />
+<a id="inbound" />
+<a id="ending" />
+
+## Integrate today
+
+Follow the [quickstart](/facetime/quickstart). Chert makes the room for each call and gives your agent a token for it. You can also [use your own LiveKit project](/facetime/bring-your-own-room). Do not build against earlier illustrative hosted-session endpoints.
+
+## Existing hosted options
+
+[Chert's LiveKit rooms](/facetime/livekit) and
+[Chert-hosted agents](/facetime/assistants#chert-hosted-agent-on-a-shared-line)
+already exist. Neither is the generic Hosted Sessions model described above: they
+do not grant a universal endpoint for arbitrary participants to obtain rooms.

@@ -1,0 +1,20 @@
+---
+title: "FaceTime API core concepts"
+sidebarTitle: "Core Concepts"
+description: "The durable resources behind every FaceTime experience."
+---
+
+
+## Resource model
+
+| Concept | What it is |
+| --- | --- |
+| **Line** | A real FaceTime handle Chert operates. It has a status, answer policy, optional assistant, and [call capacity](/facetime/limits#capacity). |
+| **Worker** | The infrastructure unit that operates a line, bridges media, and reports heartbeat and readiness. |
+| **Assistant** | An AI persona definition: system prompt, greeting, and avatar. Drafts publish into immutable versions. |
+| **Assistant version** | An immutable published snapshot. Lines resolve the active version at call time. |
+| **Call** | One FaceTime conversation with direction, state, timings, terminal reason, and rollout metadata. |
+| **Session** | A live link between a FaceTime call and a [LiveKit room](/facetime/livekit). Chert makes a separate room for each call. With your own LiveKit, use a separate room per concurrent call. |
+| **Answer policy** | `auto_answer` or webhook-driven `customer_decides`. |
+| **Readiness** | Named worker health stages. Required readiness checks gate call acceptance. |
+

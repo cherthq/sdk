@@ -1,0 +1,48 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 320" font-family="'General Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="13" role="img" aria-labelledby="title-notification-flow">
+  <title id="title-notification-flow">Reply notification flow: lead reply ingested by Chert and posted as Slack card.</title>
+  <defs>
+    <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#3a3a3a"/>
+    </marker>
+  </defs>
+
+  <rect x="0" y="0" width="1000" height="320" fill="#F7F5EF"/>
+  <text x="20" y="36" font-weight="600" fill="#3a3a3a" font-size="14">Reply Notification Flow</text>
+
+  <!-- Lead/Recipient -->
+  <rect x="20" y="60" width="180" height="200" rx="10" fill="#F0F0F0" stroke="#777" stroke-width="1.5"/>
+  <text x="40" y="86" font-weight="600" fill="#3a3a3a">Lead</text>
+  <rect x="40" y="104" width="140" height="36" rx="5" fill="#FFFFFF" stroke="#777"/>
+  <text x="110" y="127" text-anchor="middle">Recipient device</text>
+  <rect x="40" y="152" width="140" height="36" rx="5" fill="#FFFFFF" stroke="#777"/>
+  <text x="110" y="175" text-anchor="middle">Sends reply</text>
+
+  <line x1="200" y1="155" x2="290" y2="155" stroke="#3a3a3a" stroke-width="2" marker-end="url(#arr)"/>
+
+  <!-- Chert -->
+  <rect x="290" y="60" width="320" height="200" rx="10" fill="#FFFDF8" stroke="#E84A10" stroke-width="1.5"/>
+  <text x="310" y="86" font-weight="600" fill="#E84A10">Chert</text>
+  <rect x="310" y="104" width="280" height="36" rx="5" fill="#FFFFFF" stroke="#E84A10"/>
+  <text x="450" y="127" text-anchor="middle">Reply ingested into convo</text>
+  <rect x="310" y="152" width="280" height="36" rx="5" fill="#FFFFFF" stroke="#E84A10"/>
+  <text x="450" y="175" text-anchor="middle">reply-notify cron evaluates filters</text>
+  <rect x="310" y="200" width="280" height="40" rx="5" fill="#FFFFFF" stroke="#E84A10"/>
+  <text x="450" y="218" text-anchor="middle">Drafts suggested reply via LLM</text>
+  <text x="450" y="234" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, Menlo, monospace" font-size="11" fill="#555">minInboundRepliesToNotify gate</text>
+
+  <line x1="610" y1="155" x2="700" y2="155" stroke="#3a3a3a" stroke-width="2" marker-end="url(#arr)"/>
+  <text x="655" y="145" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, Menlo, monospace" font-size="11">chat.postMessage</text>
+
+  <!-- Slack -->
+  <rect x="700" y="60" width="280" height="200" rx="10" fill="#EDF3FE" stroke="#1B5DCC" stroke-width="1.5"/>
+  <text x="720" y="86" font-weight="600" fill="#1B5DCC">Slack</text>
+  <rect x="720" y="104" width="240" height="36" rx="5" fill="#FFFFFF" stroke="#1B5DCC"/>
+  <text x="840" y="127" text-anchor="middle">Reply card in bound channel</text>
+  <rect x="720" y="152" width="240" height="36" rx="5" fill="#FFFFFF" stroke="#1B5DCC"/>
+  <text x="840" y="175" text-anchor="middle">Conversation tail + draft</text>
+  <rect x="720" y="200" width="240" height="40" rx="5" fill="#FFFFFF" stroke="#1B5DCC"/>
+  <text x="840" y="218" text-anchor="middle">Review &amp; reply button</text>
+  <text x="840" y="234" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, Menlo, monospace" font-size="11" fill="#555">deep links to console.trychert.com</text>
+
+  <text x="20" y="295" font-size="11" fill="#555">Webhook fan-out runs in parallel when notificationMethod is "webhook" or "both".</text>
+</svg>

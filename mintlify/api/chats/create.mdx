@@ -1,0 +1,153 @@
+---
+title: "Create an iMessage chat"
+sidebarTitle: "Create a chat"
+description: POST /api/v1/chats - create a chat and send the first message.
+icon: plus
+---
+
+Creates a 1:1 chat or group chat and sends the first message. Use this when your app wants an addressable `chat.id` for follow-ups, history, typing, media, and group operations.
+
+<Note>
+Text parts use `value`. The request must include `message.parts`.
+</Note>
+
+`rich_link` parts use the same public shape on every Chert sender line:
+
+```json
+{ "type": "rich_link", "url": "https://example.com" }
+```
+
+Optional `title`, `summary`, `image_url`, and `icon_url` fields are accepted.
+When those fields are omitted, Chert fetches preview metadata when the sender
+line supports native rich-link previews. If a rich preview cannot be generated,
+the URL may be delivered as plain text instead of a preview bubble.
+
+## Request
+
+```bash
+curl https://console.chert.dev/api/v1/chats \
+  -H "Authorization: Bearer $CHERT_SIGNING_SECRET" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "from": "+15555550100",
+    "to": ["+14155551234"],
+    "message": {
+      "parts": [
+        { "type": "text", "value": "Hi Sam - got a minute?" },
+        { "type": "rich_link", "url": "https://example.com/demo" }
+      ],
+      "idempotency_key": "chat-2026-05-01-001"
+    }
+  }'
+```
+
+## Group chat
+
+Use 2-31 recipients in `to`.
+
+```json
+{
+  "from": "+15555550100",
+  "to": ["+14155551234", "+14155559876"],
+  "message": {
+    "subject": "Launch follow-up",
+    "parts": [{ "type": "text", "value": "Starting this group here." }]
+  }
+}
+```
+
+<Warning>
+Media attachments and rich links are not supported in the first group-create call. Create the group with text, then send attachments or rich links with `POST /api/v1/chats/{id}/messages`.
+</Warning>
+
+## Response
+
+A 1:1 chat answers HTTP `202` with `status: "queued"`, and the message goes out in the background. Read the result with `GET /api/v1/messages/{id}`, or subscribe to [`message.sent` and `message.failed`](/api/receiving-replies#event-types). A new group is different: Chert waits for the line, so its `message.status` is `sent`.
+
+```json
+{
+  "chat": {
+    "id": "0f2d3c1a-8b4e-4f6a-90d2-1a3b4c5d6e7f",
+    "display_name": "Sam Chen",
+    "handles": [{ "service": "imessage", "address": "+14155551234" }],
+    "is_group": false,
+    "service": "imessage",
+    "health_score": 87,
+    "created_at": "2026-05-01T12:00:00Z"
+  },
+  "message": {
+    "id": "46eb1003c8b54b7ea8f1c2b03e9a7d12",
+    "chat_id": "0f2d3c1a-8b4e-4f6a-90d2-1a3b4c5d6e7f",
+    "parts": [{ "type": "text", "value": "Hi Sam - got a minute?" }],
+    "status": "queued",
+    "direction": "outbound",
+    "created_at": "2026-05-01T12:00:00Z",
+    "delivered_at": null,
+    "read_at": null,
+    "service": "unknown"
+  },
+  "status": "queued"
+}
+```
+
+## Fields
+
+| Field | Required | Notes |
+|---|---|---|
+| `from` | Yes | Sender phone number from [Phone numbers](/api/phone-numbers). Common formatting is normalized before matching the assigned line. |
+| `to` | Yes | One recipient for a DM, 2-31 for a group. Each recipient may be an E.164 phone or Apple ID email handle. Common US phone formatting is normalized; emails are lowercased. |
+| `message.parts` | Yes | Array of `text`, `media`, `rich_link`, or legacy `link` parts. `rich_link` uses `{ "type": "rich_link", "url": "https://..." }`. |
+| `message.idempotency_key` | No | Reuse the same key and body to retry: Chert returns the recorded answer and does not send again. The same key with a different body is `409` with code `1012`. Without a key, an identical request in the same 15-minute window also returns the first answer, so give each message its own key when you mean to send the same text twice. |
+| `message.subject` | No | Used as the group display name for multi-recipient chat creation. |
+
+## Get a chat
+
+`GET /api/v1/chats/{id}` returns the chat, in the same shape as `chat` above.
+
+```bash
+curl https://console.chert.dev/api/v1/chats/$CHAT_ID \
+  -H "Authorization: Bearer $CHERT_SIGNING_SECRET"
+```
+
+```json
+{
+  "chat": {
+    "id": "0f2d3c1a-8b4e-4f6a-90d2-1a3b4c5d6e7f",
+    "display_name": "Sam Chen",
+    "handles": [{ "service": "imessage", "address": "+14155551234" }],
+    "is_group": false,
+    "service": "imessage",
+    "health_score": 87,
+    "created_at": "2026-05-01T12:00:00Z"
+  }
+}
+```
+
+An unknown id is `404` with code `2002`.
+
+## Ids
+
+| Field | Use it with |
+|---|---|
+| `chat.id` | Chat-scoped routes such as `POST /api/v1/chats/{id}/messages` and `GET /api/v1/chats/{id}/messages`. |
+| `message.id` | Message-scoped routes such as `POST /api/v1/messages/{id}/react` and `POST /api/v1/messages/{id}/edit`. |
+
+## Errors
+
+| Code | When |
+|---|---|
+| `1001` | Missing `to` or `message.parts`. |
+| `1003` | Missing `from`, or an invalid phone number or Apple ID email handle. |
+| `1005` | URL in a first-message text part, or a legacy `link` part in a first message. Use `rich_link` for previewed URLs. |
+| `2006` | `from` is not assigned to this tenant. |
+| `1006` | More than 31 recipients. |
+| `1012` | HTTP `409`. The `idempotency_key` was already used with a different body. |
+| `4001` | Group creation failed on the line. A failed 1:1 message shows on `GET /api/v1/messages/{id}` instead. |
+| `4005` | HTTP `409`, not retryable. `from` is resting from new conversations and another of your lines can take this first message. `message` lists the ids of those lines. With no other line, the chat is created and the response has `warnings: ["line_resting"]`. See [Resting lines](/api/sending#resting-lines). |
+| `4099` | HTTP `422`. The first message of a group has media or a rich link. |
+
+## See also
+
+- [Send a follow-up](/api/chats/send-message)
+- [Create a group](/api/group-chats/create)
+- [Phone numbers](/api/phone-numbers)

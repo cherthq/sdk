@@ -1,0 +1,186 @@
+---
+title: "Receive and reply to texts on Shared"
+sidebarTitle: "Shared inbox and replies"
+description: "Read and send texts, photos and places on Free and Shared, and see what Shared can't do yet."
+---
+
+For **Free and Shared** direct iMessages. For a connected Dedicated account, see [Receiving replies](/api/receiving-replies). See [group texting](/facetime/group-texting) for group history.
+
+## Read your first text
+
+[Invite a phone](/facetime/join-by-text), then send **Hello**. Set `CHERT_API_KEY` and `PROJECT_ID` on your server using [project credentials](/facetime/authentication). Request `facetime:read` for reads and `facetime:write` for sends.
+
+```bash
+curl --fail-with-body https://app.chert.dev/api/v1/shared-messages \
+  -H "Authorization: Bearer $CHERT_API_KEY" \
+  -H "X-Chert-Project-Id: $PROJECT_ID"
+```
+
+`data.reactions` lists the newest 50 reactions that people put on your messages. See [Typing and reactions](/facetime/shared-messaging-actions#read-reactions-from-people).
+
+Read `data.items`. Each row has `id`, `line_id`, `direction`, `state`, `text`, `masked_recipient` and `created_at`. The newest 50 rows include **both directions**, ordered by creation time then ID descending. The response includes `total`, `limit` and `offset`, but this HTTP route doesn't accept paging parameters or a cursor.
+
+Poll serially. Keep processed IDs in durable storage. If a previous page no longer overlaps the current one, you may have missed messages. Polling faster reduces risk but cannot guarantee recovery. No fixed GET polling rate is published. Back off on errors and honor `Retry-After` on 429. [Message quotas](/facetime/limits) count texts, not inbox reads.
+
+## Choose the right recipient
+
+**Never match by last four digits**, even if you see only one match today. Two people can share them. A join doesn't expose the full number through the Shared messaging API. A message ID identifies a message, not a person.
+
+- **Known destination** — If your app already has the full joined number from a trusted source, send directly. For a reply, you must also know the inbound message belongs to that person independently of the mask.
+- **Only a message ID** — Use the [MCP example below](#poll-and-reply-by-message-id) where sending is enabled. Otherwise leave the message unanswered until the recipient can be established. REST has no `reply_to` parameter. For a production bot needing automatic sender routing and push delivery, consider [Dedicated](/choose-line).
+
+### Send to a known phone
+
+Set `LINE_ID` to the assigned line UUID and `RECIPIENT` to the full joined number in international format. Use a unique `SEND_ID` (8–200 characters) per intended send and save it before sending. On Free, check the [reply window](/facetime/limits).
+
+```bash
+curl --fail-with-body https://app.chert.dev/api/v1/shared-messages \
+  -H "Authorization: Bearer $CHERT_API_KEY" \
+  -H "X-Chert-Project-Id: $PROJECT_ID" \
+  -H "Idempotency-Key: $SEND_ID" \
+  -H "Content-Type: application/json" \
+  -d "{\"line_id\":\"$LINE_ID\",\"recipient\":\"$RECIPIENT\",\"text\":\"Thanks for checking in.\"}"
+```
+
+Save `data.id` and `data.state`. Check the outbound row again for `pending` or `dispatching`. `sent` means accepted for sending. For `unknown` or a timeout, reconcile with the inbox before taking action. Never generate a new key to retry the same send.
+
+## Poll and reply by message ID
+
+**Preview** — This requires a [Chert MCP credential](/claude-code) for the project with `messages:read` and `messages:send`, plus enabled writes. Default access is read-only. Set `CHERT_MCP_TOKEN` privately. A project API key won't work here.
+
+Save as `reply.mjs` and run `node reply.mjs` with Node 24 in a private, persistent directory for one project. Run one copy. On first start it records the newest message without replying to history. Then text **ping** from a joined phone. Only new direct texts containing exactly **ping** trigger a real reply.
+
+```js
+import { DatabaseSync } from 'node:sqlite'
+import { setTimeout as wait } from 'node:timers/promises'
+
+const token = process.env.CHERT_MCP_TOKEN
+if (!token) throw Error('Set CHERT_MCP_TOKEN')
+const db = new DatabaseSync('replies.sqlite')
+db.exec('CREATE TABLE IF NOT EXISTS seen (id TEXT PRIMARY KEY, state TEXT)')
+const mark = db.prepare('INSERT OR IGNORE INTO seen VALUES (?, ?)')
+const seen = db.prepare('SELECT 1 FROM seen WHERE id = ?')
+const finish = db.prepare('UPDATE seen SET state = ? WHERE id = ?')
+
+async function tool(name, args) {
+  const response = await fetch('https://app.chert.dev/api/mcp', {
+    method: 'POST', redirect: 'error', signal: AbortSignal.timeout(60000),
+    headers: {
+      Authorization: 'Bearer ' + token,
+      Accept: 'application/json, text/event-stream',
+      'Content-Type': 'application/json',
+      ...(args.operation_id && { 'Idempotency-Key': args.operation_id })
+    },
+    body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call',
+      params: { name, arguments: args } })
+  })
+  if (!response.ok) {
+    const delay = Number(response.headers.get('Retry-After'))
+    if (delay > 0) await wait(delay * 1000)
+    throw Error('HTTP ' + response.status)
+  }
+  const { result } = await response.json()
+  if (result?.isError || !result?.structuredContent?.data) {
+    throw Error(result?.structuredContent?.error?.code || 'Check tool access')
+  }
+  return result.structuredContent.data
+}
+
+async function poll() {
+  const fresh = new Map()
+  for (let offset = 0; ; offset += 50) {
+    const { items, total } = await tool('list_shared_messages', { limit: 50, offset })
+    if (!seen.get('initialized')) {
+      if (items.length) mark.run(items[0].id, 'baseline')
+      mark.run('initialized', 'ready')
+      console.log('Ready for ping')
+      return
+    }
+    if (items.some(m => {
+      if (seen.get(m.id)) return true
+      fresh.set(m.id, m)
+      return false
+    }) || offset + items.length >= total) break
+    if (!items.length || offset >= 10000) throw Error('History gap')
+  }
+  for (const m of [...fresh.values()].reverse()) {
+    const reply = m.direction === 'inbound' && !m.attachments && m.text === 'ping'
+    if (!mark.run(m.id, reply ? 'review' : 'skip').changes || !reply) continue
+    try {
+      const { receipt } = await tool('send_message', {
+        reply_to: m.id, text: 'pong', operation_id: 'pong:' + m.id
+      })
+      finish.run(receipt.state || 'review', m.id)
+      console.log(m.id, receipt.id, receipt.state)
+    } catch (error) {
+      console.error('Review before any retry', m.id, error.message)
+    }
+  }
+}
+
+for (;;) {
+  try { await poll() }
+  catch (error) { console.error(error.message); await wait(30000) }
+  await wait(5000)
+}
+```
+
+MCP uses **`operation_id`** as the Shared send's idempotency key. The HTTP header alone doesn't do that for MCP. The server resolves `reply_to` inside the authenticated project. This works even if two masks are identical.
+
+The example pages back to a known ID before sending, then handles the oldest new text first. MCP accepts offsets through 10,000. Paging can shift as messages arrive. The example favors avoiding duplicate sends over automatic recovery. It records `review` **before** sending and leaves it there on errors, including unknown outcomes and interruptions. Check those rows and outbound history manually. Keep the database across restarts.
+
+## Send a photo or video
+
+Read `data.image_capability` from `GET /api/v1/shared-messages` first. When `enabled` is `false` or the field is missing, send text only: an upload answers `409 shared_images_disabled`. Upload the raw file bytes, then send the returned ID.
+
+```bash
+curl --fail-with-body "https://app.chert.dev/api/v1/shared-messages/attachments?line_id=$LINE_ID&filename=menu.jpg&content_type=image/jpeg" \
+  -H "Authorization: Bearer $CHERT_API_KEY" \
+  -H "X-Chert-Project-Id: $PROJECT_ID" \
+  -H "Content-Type: image/jpeg" \
+  --data-binary @menu.jpg
+```
+
+Put `data.attachment_id` from the answer in the send body as `"attachments": ["ATTACHMENT_ID"]`. `text` is optional and becomes the caption.
+
+- One file per message, at most 4 MiB. Use a type listed in `image_capability.content_types`.
+- Photos are JPEG or PNG. Videos, where listed, are MP4 or MOV up to 180 seconds.
+
+## Send a place
+
+Send `location` instead of `text` and `attachments`. With `"location_fallback": "url"`, the person gets an Apple Maps link.
+
+```json
+{
+  "line_id": "LINE_ID",
+  "recipient": "+14155550123",
+  "location": { "latitude": 37.3349, "longitude": -122.009, "label": "Meeting point" },
+  "location_fallback": "url"
+}
+```
+
+Without `location_fallback`, a line that can't send a map card answers `409 shared_location_unavailable` and sends nothing. This is one fixed place, not live location.
+
+## Read receipts
+
+Shared has no read receipts in either direction:
+
+- **The person's side** - Chert doesn't mark their text as read when your agent handles it, so they don't see **Read** under it.
+- **Your side** - `sent` means the message was accepted for sending. It doesn't tell you that the phone received it or that the person read it.
+
+To show that your agent saw a text, reply to it. On Dedicated, you can [mark a chat as read](/api/chats/mark-read).
+
+## What Shared can't do yet
+
+| Feature | What happens today |
+|---|---|
+| Reactions with any emoji, or in a group | Not sent and not reported. The [six standard reactions](/facetime/shared-messaging-actions#add-or-remove-a-standard-reaction) work in one-to-one chats. |
+| Seeing when a person types | Not reported. Your agent can [show typing](/facetime/shared-messaging-actions#start-and-stop-typing). |
+| Stickers | Not available on any plan yet. |
+| Groups a person adds the number to | Your agent doesn't see them. It only sees [groups it started](/facetime/group-texting). |
+
+[What works today](/api/what-works-today) lists every feature for Shared and Dedicated.
+
+## Download an attachment
+
+For an available attachment, GET its `content_path` (`/api/v1/shared-messages/attachments/{imageId}`) with the same project headers. The JSON fields are **`data.url`** and **`data.expires_at`**. Resolve the relative URL against `https://app.chert.dev` and fetch the bytes within 60 seconds. Keep the URL private. Request another if it expires.

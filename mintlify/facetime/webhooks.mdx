@@ -1,0 +1,64 @@
+---
+title: "FaceTime webhooks"
+sidebarTitle: "Webhooks"
+description: "Receive call lifecycle events with optional signature verification."
+---
+
+Open your line in **Lines**. Under **Webhook**, enter the URL and select **Update**. New integrations default to unsigned delivery. Enable signing to authenticate deliveries, configure your receiver with the one-time secret, and complete the signing setup before assigning the integration. Other lines and existing calls keep their original webhook. A saved URL does not verify delivery.
+
+## Event types
+
+| Event | Fires when | Notes |
+| --- | --- | --- |
+| `call.incoming` | An inbound call is detected | Your response accepts or declines customer_decides calls within five seconds |
+| `call.started` | The call is answered and media is bridged |  |
+| `call.ended` | A call ends | Includes duration and terminal_reason |
+| `call.failed` | A call cannot be completed | Includes a named failure reason |
+
+<a id="signature" />
+
+## Signature verification
+
+When signing is enabled, each delivery includes `X-Chert-Signature: sha256=<hex>`, the HMAC-SHA256 of the raw request body. `X-Chert-Signature-Version` holds the version of the signing secret that made it.
+
+```javascript
+import { createHmac, timingSafeEqual } from "node:crypto";
+
+const expected = "sha256=" + createHmac("sha256", WEBHOOK_SECRET)
+  .update(rawBody)
+  .digest("hex");
+
+const actual = Buffer.from(signatureHeader ?? "", "utf8");
+const wanted = Buffer.from(expected, "utf8");
+if (actual.length !== wanted.length || !timingSafeEqual(actual, wanted)) {
+  throw new Error("Invalid webhook signature");
+}
+```
+
+<a id="delivery" />
+
+## Delivery semantics
+
+- Delivery is at least once; deduplicate on `event_id`.
+- Timestamps are ISO-8601 UTC.
+- Status `429`, any `5xx` and a failed connection retry with exponential backoff, up to five attempts by default. Any other status outside 2xx, such as `400` or `404`, ends delivery of that event. Chert doesn't follow redirects.
+- `call.incoming` does not retry past its decision deadline and fails closed.
+
+## Incoming caller identity
+
+Incoming events in the current format include `data.from`. A known caller has
+an object with the following fields.
+
+| Field | Meaning |
+| --- | --- |
+| `type` | `phone_number` or `email` |
+| `value` | The phone number in E.164 format or the observed email address |
+
+The value is `null` when no usable identity is available. Legacy events omit
+`data.from`; treat absent and null as unknown. `from_handle_hash` remains
+unchanged. This metadata does not prove caller ownership or authorize access.
+
+Retries retain the original caller value and payload format. When signing is
+enabled, verify the signature over the exact received body. Other lifecycle
+events do not gain this field. Keep caller values out of generic logs and review
+[caller identity and retention](/facetime/security#caller-identity).

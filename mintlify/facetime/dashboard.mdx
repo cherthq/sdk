@@ -1,0 +1,91 @@
+---
+title: "FaceTime dashboard guide"
+sidebarTitle: "Dashboard Guide"
+description: "Set up your project, find your lines, and manage calls and messages."
+---
+
+## Sign in and set up
+
+Open [the Chert app](https://app.chert.dev). Sign in with Google, GitHub, or
+email/password. Email/password signup requires email confirmation. Select the
+intended project or create one, and use project invitations to grant teammates
+access with the appropriate role.
+
+Browser onboarding guides you through phone verification, line allocation, and
+agent setup. Send the displayed verification code from the intended phone;
+**Open Messages** and **Copy code** help prepare it, but you must send it yourself.
+A capacity waitlist is not an assigned line. Continue the existing setup instead
+of creating another project to retry a pending allocation.
+
+## Invite testers by text
+
+On Free and Shared, open **Messages → Invite testers by text**. An owner or admin can share the phrase with **Copy**, open a draft with **Text it**, or show the QR code. Check **Joining on** before sharing. See [joining, rotation and expiry](/facetime/join-by-text). After confirmation, have the tester send a new message. [Read and reply to it](/api/shared-messages).
+
+## Overview, Lines, and Calls
+
+Customer views identify lines by their receiving phone number or FaceTime
+identity. Internal device names and hardware diagnostics are operator tools.
+Use the line's actual state and capabilities before starting a test.
+
+- **Overview** shows project activity and setup status.
+- **Lines** shows assigned identities, availability, and exposed settings.
+- **Calls** shows direction, media, lifecycle status, and terminal details.
+  Captured inbound caller phone numbers or email addresses appear when available.
+  Recorded transcripts depend on the agent/integration; not every call has one.
+- **Messages** shows the project's configured messaging service and recorded
+  conversations. An assigned FaceTime line alone does not configure messaging.
+
+<a id="readiness-by-stage" />
+
+Availability, connectivity, and readiness are different. A free line may be
+unready. Audio and both video directions need separate checks; see
+[Limits and readiness](/facetime/limits).
+
+<a id="workers-lines" />
+
+## Integrations and Assistants
+
+Keep a BYOR line on `customer_decides` with no default Assistant. Configure the
+integration and optional webhook signing in the line settings available to your
+role, or ask the project administrator. Operator views may call this **Workers &
+Lines → Integration**.
+
+Managed Assistant drafts become immutable published versions. Assigning a
+published Assistant can select the managed route for subsequent calls. See
+[Managed Assistants](/facetime/assistants), including the separate Chert-hosted
+agent option for eligible shared projects.
+
+## Plans, allowances, and capacity
+
+Use billing to inspect the current plan, available upgrades, checkout, and
+applicable promotions. `chert plan` opens the same project billing workflow;
+listing a plan does not purchase it. Inspect current allowance and availability
+rather than assuming every advertised plan or line is immediately available.
+
+Shared allocation waitlists and outbound busy-call queues serve different
+purposes. See [capacity and queues](/facetime/limits#waitlists-queues-and-group-capacity).
+Every plan includes [LiveKit](/facetime/livekit) for your calls. There is nothing to
+turn on in the dashboard.
+
+## Shared-line images
+
+Eligible Free and Shared projects can send and receive photos and videos on enabled shared
+lines. The current allocation and line capability determine availability.
+Send one file per message, up to 4 MiB, with optional text. Photos are JPEG or
+PNG. Videos are MP4 or MOV up to 180 seconds, with H.264 or HEVC video. HEIC
+files and albums are not supported.
+
+See [attachment downloads](/api/shared-messages#download-an-attachment) for the temporary URL and expiry fields.
+
+The shared-message list API returns `data.image_capability` for the selected line,
+including whether attachments are enabled, the file types in `content_types` and
+the current limits. Check that value before offering uploads. Existing project-owned image history remains
+readable when new image sending becomes unavailable. A sent status confirms send
+processing and does not independently prove delivery to the recipient.
+
+## Developer
+
+Create/revoke project API keys, inspect scopes and last-used timestamps, and
+copy authenticated request examples. New secrets remain visible for up to ten
+minutes; copying does not dismiss them. Dismissal, navigation, sign-out, or the
+time limit clears the display. Save the value privately before leaving.

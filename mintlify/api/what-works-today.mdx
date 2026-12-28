@@ -1,0 +1,91 @@
+---
+title: "What works today"
+sidebarTitle: "What works today"
+description: "Every iMessage feature, by plan: what you can use now, what depends on the line, and what isn't available yet."
+icon: list-check
+---
+
+Checked on 28 December 2026. **Free and Shared** use `https://app.chert.dev/api/v1` with a project key. **Dedicated** uses the Messaging API with a linked iMessage account. See [Which line and API do I need?](/choose-line).
+
+## Sending
+
+| Feature | Free and Shared | Dedicated |
+|---|---|---|
+| Text one person | Yes, to [joined phones](/facetime/join-by-text) | [Yes](/api/sending) |
+| Photos and videos | [On lines with attachments on](/api/shared-messages#send-a-photo-or-video) | [Yes](/api/attachments) |
+| A place on a map | [As an Apple Maps link](/api/shared-messages#send-a-place) | [On most lines](/api/locations) |
+| Rich link previews | No | [Yes](/api/chats/send-message#send-a-rich-link) |
+| Voice notes | No | [On some lines](/api/voice-notes) |
+| Reactions (the six tapbacks) | [Yes](/facetime/shared-messaging-actions#add-or-remove-a-standard-reaction), in one-to-one chats | [Yes](/api/messages/react#send-a-standard-tapback), in one-to-one chats |
+| Take back a reaction | [Yes](/facetime/shared-messaging-actions#add-or-remove-a-standard-reaction) | [On most lines](/api/messages/react#remove-a-standard-tapback) |
+| Reactions with any emoji | No | [On most lines](/api/messages/react#send-a-custom-emoji) |
+| Typing indicator | [Yes](/facetime/shared-messaging-actions#start-and-stop-typing), in one-to-one chats | [Yes](/api/chats/typing), in one-to-one chats |
+| Read receipts: show the person you read their text | No | [Yes](/api/chats/mark-read) |
+| Edit a sent message | No | [On most lines](/api/messages/edit) |
+| Take back a message | No | [On most lines](/api/messages/unsend), for two minutes |
+| Effects on a text | No | [On most lines](/api/chats/send-message#add-an-effect) |
+| Animated text | No | [On most lines](/api/mentions-and-animated-text#animate-text) |
+| Mention a person in a group | No | [On most lines](/api/mentions-and-animated-text#mention-a-person-in-a-group) |
+| Bold, italic, underline, strikethrough | No | [On most lines](/api/text-formatting) |
+| Polls: send one, get the votes, vote, add an option, close it | No | [On lines whose `capabilities` list `polls`](/api/polls) |
+| Chat background, one-to-one | No | [On some lines](/api/chats/background) |
+| Share a contact card | No | [Yes](/api/contact-sharing/share-info) |
+| SMS or RCS when a person isn't on iMessage | No | [On some lines](/api/sending#sms-fallback) |
+
+## Receiving
+
+| Feature | Free and Shared | Dedicated |
+|---|---|---|
+| Texts | [Poll the inbox](/api/shared-messages) | [Webhooks, polling or a stream](/api/receiving-replies) |
+| Photos | [On lines with attachments on](/api/shared-messages#download-an-attachment) | [Yes](/api/receiving-replies#receiving-images-and-attachments) |
+| Reactions from people | [Yes](/facetime/shared-messaging-actions#read-reactions-from-people) | [Yes](/api/receiving-replies#reactions-tapbacks) |
+| The Apple Account behind a sender | No | [On most lines](/api/receiving-replies#sender-account) |
+
+## Lines and people
+
+| Feature | Free and Shared | Dedicated |
+|---|---|---|
+| Check what Apple last said about a number or an email address | No | [Yes](/api/address-lookup). A person the line never wrote to is often `unknown`. |
+| Block a person | No | [Yes](/api/blocks) |
+| Health, counts and limits of one line | No | [Yes](/api/phone-numbers#health-of-one-line) |
+
+## Group chats
+
+| Feature | Free and Shared | Dedicated |
+|---|---|---|
+| Start a group | [On lines with group texting on](/facetime/group-texting) | [Yes](/api/group-chats/create) |
+| See a group that a person made and added your number to | No. The agent only sees groups it started. | [Yes](/api/group-chats/create#externally-created-groups), from the first message in it |
+| React or show typing in a group | No | No |
+
+## Joining a Shared number
+
+People join by texting `join` and the project's six-character code, or [a phrase you choose](/facetime/join-by-text#use-your-own-words). See [Let people join a Shared line by text](/facetime/join-by-text).
+
+## FaceTime calls
+
+| Feature | Free and Shared | Dedicated |
+|---|---|---|
+| LiveKit room for each call | [Yes, included](/facetime/livekit) | [Yes, included](/facetime/livekit). Or use your own LiveKit project. |
+
+For the other call features, see [FaceTime feature availability](/facetime/capabilities).
+
+## Not available yet
+
+These have a guide, but they aren't turned on for any line today.
+
+| Feature | Guide |
+|---|---|
+| Send a sticker, or react with one | [Stickers](/api/chats/send-message#send-a-sticker) |
+| Inline replies | [Send a message](/api/chats/send-message#answer-a-message) |
+| App cards | [App cards](/api/chats/app-cards) |
+| Rename a group, change its icon, add or remove people, leave | [Group changes](/api/group-chats/changes) |
+| Group chat backgrounds | [Backgrounds](/api/chats/background#groups) |
+| Ask a person for their location, or share the line's live location | [Location requests](/api/location-requests), [live location](/api/location-shares) |
+| Know when a person read your message, or is typing | [Read and typing events](/api/receiving-replies#read-and-typing-events) |
+| Automatic STOP handling. Until then, act on STOP in your own code. | [Opt-outs](/api/opt-outs) |
+
+## Check a line from your code
+
+**On most lines** means that most Dedicated lines have the feature and some do not have it yet. A line without it answers `4099` and sends nothing, or sends the text without the extra and says so in `warnings`.
+
+On Dedicated, read `capabilities` in [List phone numbers](/api/phone-numbers). It names features such as `effects`, `unsend` and `text_animations` once a line has them, so your code can turn a feature on by itself. On Free and Shared, read `image_capability` in [`GET /api/v1/shared-messages`](/api/shared-messages).

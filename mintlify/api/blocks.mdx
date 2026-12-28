@@ -1,0 +1,142 @@
+---
+title: "Block list"
+sidebarTitle: "Block list"
+description: Stop messages from a person, and refuse sends to them.
+icon: ban
+---
+
+Block a person when you do not want to hear from them. While the person is on your list:
+
+- What they write does not reach your webhook. This covers messages, media, reactions,
+  edits, shared locations, poll votes and typing events. A typing event can still arrive in
+  the first two minutes after the block.
+- A send to them is refused with [`4007`](/api/errors). Nothing goes out.
+
+A block is your choice. An [opt-out](/api/opt-outs) is the choice of the person. The two
+are separate: a block does not opt the person out, and STOP from a blocked person still counts.
+
+The list belongs to the account of your API key. It covers all your phone lines and
+changes nothing for other accounts. Chert does not tell the person. The list covers
+messages, not calls.
+
+## Block a person
+
+```bash
+curl -X POST https://console.chert.dev/api/v1/blocks \
+  -H "Authorization: Bearer $CHERT_SIGNING_SECRET" \
+  -H "Content-Type: application/json" \
+  -d '{ "address": "+14155551234", "reason": "spam" }'
+```
+
+| Field | Required | Notes |
+|---|---|---|
+| `address` | Yes | A phone number with its country code, or an email address. |
+| `reason` | No | Your own note, 200 characters at most. Chert never sends it to anyone. |
+
+```json 201 Created
+{
+  "block": {
+    "address": "+14155551234",
+    "reason": "spam",
+    "blocked_at": "2026-12-24T10:00:00.000000+00:00",
+    "last_message_at": null
+  }
+}
+```
+
+If the person is on the list already, the answer is `200` with the same entry and its first
+`blocked_at`. A new `reason` replaces the old one.
+
+A person can write from more than one address, for example a number and an email address.
+Block each address that writes to you.
+
+## See your list
+
+```bash
+curl "https://console.chert.dev/api/v1/blocks?limit=50" \
+  -H "Authorization: Bearer $CHERT_SIGNING_SECRET"
+```
+
+Newest first. `limit` is 1 to 200, 50 by default. For the next page, pass `next_cursor` as
+`cursor`. It is `null` on the last page.
+
+```json
+{
+  "blocks": [
+    {
+      "address": "+14155551234",
+      "reason": "spam",
+      "blocked_at": "2026-12-24T10:00:00.000000+00:00",
+      "last_message_at": "2026-12-24T11:30:00+00:00"
+    }
+  ],
+  "count": 1,
+  "next_cursor": null
+}
+```
+
+`last_message_at` is when the person last wrote to you while blocked.
+
+## Take a person off the list
+
+Encode the address in the path: `+` is `%2B` and `@` is `%40`.
+
+```bash
+curl -X DELETE https://console.chert.dev/api/v1/blocks/%2B14155551234 \
+  -H "Authorization: Bearer $CHERT_SIGNING_SECRET"
+```
+
+```json
+{ "address": "+14155551234", "blocked": false }
+```
+
+An address that is not on your list answers `404` with code [`2011`](/api/errors). Messages from
+the time of the block are not delivered later.
+
+## What happens to a send
+
+```json 403 Forbidden
+{
+  "success": false,
+  "error": {
+    "status": 403,
+    "code": 4007,
+    "message": "This person is on your block list. Nothing was sent. Take the person off the list to send again.",
+    "retryable": false,
+    "blocked": ["+14155551234"]
+  },
+  "trace_id": "a1b2c3d4e5f6"
+}
+```
+
+`POST /api/v1/send` answers with `"error": "recipient_blocked"` and `"code": 4007` at the top
+level. If you block a person after your request was accepted and before the message leaves, you get
+a `message.failed` event with `error_code` `4007`. The first person you ever block can still get a
+message that you sent a few seconds before.
+
+`override_opt_out` does not send to a blocked person.
+
+Reactions, typing signs and read receipts are not refused. Do not send them in a chat with a person you blocked.
+
+If Chert cannot read your list, the send is refused with [`3002`](/api/errors) and nothing goes
+out. Retry it with the same idempotency key.
+
+## Groups
+
+- A message from a blocked person in a group does not reach your webhook. Messages from the
+  other members do.
+- You can still send to a group that has a blocked member, and that member sees the message.
+  Remove the member to stop that. The send is refused only when every member is blocked.
+- A new group with a blocked person is refused, and so is adding a blocked person to a group.
+
+## What is kept
+
+What the person wrote before the block stays in the chat. On most lines, what they write
+while blocked is not stored. On some lines it stays in the chat and in
+[`GET /api/v1/events`](/api/events), with a note that it was not sent to your webhook.
+
+## See also
+
+- [Opt-outs](/api/opt-outs)
+- [Receiving replies](/api/receiving-replies)
+- [Errors](/api/errors)

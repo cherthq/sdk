@@ -1,0 +1,121 @@
+---
+title: "Outbound FaceTime calls"
+sidebarTitle: "Outbound"
+description: "Start a FaceTime Audio or Video call from your backend and connect your own agent."
+---
+
+Your backend sends an authenticated request to `POST https://app.chert.dev/api/v1/calls`. Chert uses the line you select to dial the recipient and connects the call to your agent in a LiveKit room.
+
+<Note>
+**You don't need a LiveKit account.** Send `"livekit": "chert"` and Chert makes the room. The steps are in [Place a call with Chert's LiveKit](/facetime/livekit#place-a-call): they replace steps 1 and 2 below. The rest of this page applies to both. Steps 1 and 2 show your own LiveKit project.
+</Note>
+
+Use the [OpenAPI quickstart](https://chert.dev/facetime-calls.openapi.json) for the machine-readable specification to create a single-recipient outbound call and read its status and events.
+
+Outbound calls support **audio and video** through this same endpoint. Use `media: { audio: true, video: true }` for FaceTime Video, or `media: { audio: true, video: false }` for FaceTime Audio.
+
+## Line eligibility
+
+Outbound video is enabled for eligible Free, Shared, and Dedicated lines. Your project must hold a current shared allocation or a dedicated assignment. The selected line must support outbound audio and video and have fresh audio and video readiness. Eligible lines do not need a separate project or line whitelist entry.
+
+Recipient verification, billing, trial expiry, usage limits, and line availability still apply. Free and Shared calls require verified recipients. Dedicated calls follow the line's configured recipient policy.
+
+Inbound or audio readiness alone does not establish outbound video readiness. Caller-camera capture is a separate capability and is not enabled automatically by an outbound video request. See [Audio and video](/facetime/audio-video).
+
+## Choose the project and line
+
+| Request value | What it does |
+| --- | --- |
+| Project API key | Authorizes your backend. Use `facetime:write` for create/end and `facetime:read` for status/events. |
+| `X-Chert-Project-Id` | Selects the project authorized to use the line. |
+| `line_id` | Selects the provisioned FaceTime line. Chert does not fall back to another line if it is unavailable. |
+| `destination` and `destination_type` | Identify the recipient's email address or phone number. |
+| `"livekit": "chert"`, or a LiveKit URL, bridge token, and agent identity | Use a [room from Chert](/facetime/livekit), or tell Chert which of your rooms to join. |
+
+Get your project and line IDs from the dashboard or [list your lines](/facetime/quickstart#2-choose-your-line). Keep the project key, room tokens and any LiveKit credentials on your backend.
+
+Inbound calls ask your webhook to accept or decline. **Outbound calls start with your API request; no incoming-decision webhook is needed.** You can observe events through the API or use an assigned integration for lifecycle notifications.
+
+## 1. Prepare the room and agent
+
+This step is for your own LiveKit project.
+
+- Join your agent to the room with exactly one eligible, unmuted audio publication, but keep it silent until the activation event below.
+- For video calls, also publish your agent's video or avatar track into the room before dialing. See [Audio and video](/facetime/audio-video).
+- Mint a separate bridge token with a distinct identity and permission to join, publish, and subscribe to this one room.
+- Follow the [token requirements](/facetime/bring-your-own-room#token). The bridge token must have **more than 90 seconds remaining** when the call is allocated, with an issued lifetime of at most two hours. Allow enough time for ringing and conversation.
+- Disable any greeting triggered by room join. The bridge joins **before** the recipient answers.
+
+## 2. Create the call
+
+Use your own project and line IDs. The values below are placeholders. For Chert's LiveKit, send `"livekit": "chert"` in place of the last three fields.
+
+```http
+POST https://app.chert.dev/api/v1/calls
+Authorization: Bearer <project API key>
+X-Chert-Project-Id: <project UUID>
+Idempotency-Key: <unique create key, 8-200 characters>
+Content-Type: application/json
+
+{
+  "direction": "outbound",
+  "mode": "customer_managed",
+  "line_id": "<line UUID>",
+  "destination": "+15551234567",
+  "destination_type": "phone",
+  "media": { "audio": true, "video": true },
+  "livekit_url": "wss://your-project.livekit.cloud",
+  "participant_token": "<room-scoped bridge JWT>",
+  "remote_participant_identity": "your-agent"
+}
+```
+
+Use an international phone number with its country code. On Free and Shared, the phone must have [joined](/facetime/join-by-text) your project. On a Dedicated line, you can also call an email address with `destination_type: "email"`, where the line's recipient policy allows it.
+
+HTTP **201 means allocated**, not dialed or answered. Save the returned `data.id` as your call ID. Retry the same request with the same idempotency key to retrieve the original call. Materially different call or room fields with that key return **409**. If a response is lost, do not switch to a new key and risk another call.
+
+## 3. Wait for answer, then greet
+
+With the same project authentication, observe the call and its events.
+
+```http
+GET /api/v1/calls/<call ID>
+GET /api/v1/calls/<call ID>/events
+```
+
+**Start the greeting on `bridge_ready`**, or the corresponding outbound `call.started` webhook when an integration is configured. Room join, HTTP 201, and an `active` status alone are not the signal to speak.
+
+Greet only once per call ID and ignore activation after the call ends or fails. Subscribe to the bridge's caller audio and publish your agent's replies into the room.
+
+## 4. End and clean up
+
+An unanswered call stops ringing after 60 seconds. An answered outbound call ends when the bridge token expires, and after 60 minutes at most. On Free and Shared, the [5-minute limit](/facetime/limits#plan-limits) applies first. When a time limit ends the call, `terminal_reason` is `session_expired` or `max_duration`.
+
+Either party can hang up. To end through the API, use a separate idempotency key.
+
+```http
+POST https://app.chert.dev/api/v1/calls/<call ID>/end
+Authorization: Bearer <project API key>
+X-Chert-Project-Id: <project UUID>
+Idempotency-Key: <unique end key, 8-200 characters>
+Content-Type: application/json
+
+{}
+```
+
+HTTP **202 acknowledges the end request**. Continue observing until the call is terminal and the line is available again. Chert cleans up its bridge and stored credentials; your backend must release its own agent, dispatch, and room resources, including after failures. A room from Chert closes when everyone has left.
+
+## Groups, links, and busy lines
+
+[Group calling](/facetime/group-calls) is generally available on Free, Shared,
+and Dedicated lines through the same Calls API. Use `recipients` instead of
+`destination` and `destination_type`; no iMessage group chat is needed. Free and
+Shared require every recipient to be phone-verified for the project and line.
+Dedicated lines follow their configured recipient policy.
+
+Joining an existing FaceTime link is enabled separately. Use
+`destination_type: "facetime_link"` on a line with that capability.
+
+On shared lines, add `when_busy: "queue"` to opt into the
+[busy-call queue](/facetime/limits#waitlists-queues-and-group-capacity). Its `202`
+waiting receipt is different from a `201` allocated call.

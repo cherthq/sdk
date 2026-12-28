@@ -1,0 +1,48 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 360" font-family="'General Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="13" role="img" aria-labelledby="title-trust-boundary">
+  <title id="title-trust-boundary">Salesforce Org trust boundary with signed HTTPS to Chert messaging service.</title>
+  <defs>
+    <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#3a3a3a"/>
+    </marker>
+  </defs>
+
+  <rect x="0" y="0" width="880" height="360" fill="#F7F5EF"/>
+
+  <!-- Org boundary -->
+  <rect x="20" y="40" width="430" height="290" rx="10" fill="#FFFDF8" stroke="#1B5DCC" stroke-width="2" stroke-dasharray="6 4"/>
+  <text x="40" y="68" font-weight="600" fill="#1B5DCC" letter-spacing="0.5">SALESFORCE ORG — TRUST BOUNDARY</text>
+
+  <!-- Inside-Org components -->
+  <rect x="50" y="92" width="170" height="44" rx="6" fill="#EDF3FE" stroke="#1B5DCC"/>
+  <text x="135" y="119" text-anchor="middle">Apex (with sharing)</text>
+
+  <rect x="240" y="92" width="180" height="44" rx="6" fill="#EDF3FE" stroke="#1B5DCC"/>
+  <text x="330" y="119" text-anchor="middle">Custom Metadata</text>
+
+  <rect x="50" y="158" width="170" height="44" rx="6" fill="#EDF3FE" stroke="#1B5DCC"/>
+  <text x="135" y="185" text-anchor="middle">Lightning Web Components</text>
+
+  <rect x="240" y="158" width="180" height="44" rx="6" fill="#EDF3FE" stroke="#1B5DCC"/>
+  <text x="330" y="178" text-anchor="middle" font-weight="600">Signing Secret</text>
+  <text x="330" y="194" text-anchor="middle" font-size="11" fill="#555">(never leaves Org)</text>
+
+  <rect x="50" y="224" width="370" height="44" rx="6" fill="#EDF3FE" stroke="#1B5DCC"/>
+  <text x="235" y="251" text-anchor="middle">Named Credential — Chert_Endpoint</text>
+
+  <text x="40" y="305" font-size="11" fill="#555">All outbound HTTP exits through the Named Credential.</text>
+  <text x="40" y="320" font-size="11" fill="#555">No hardcoded URLs in Apex.</text>
+
+  <!-- Wire -->
+  <line x1="450" y1="246" x2="610" y2="246" stroke="#3a3a3a" stroke-width="2" marker-end="url(#arr)"/>
+  <text x="530" y="232" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, Menlo, monospace" font-size="11" fill="#3a3a3a">HTTPS · TLS 1.2+</text>
+  <text x="530" y="263" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, Menlo, monospace" font-size="11" fill="#E84A10">x-chert-signature: v1,&lt;ts&gt;,&lt;hex&gt;</text>
+
+  <!-- Outside-Org -->
+  <rect x="610" y="160" width="240" height="120" rx="10" fill="#FFFDF8" stroke="#E84A10" stroke-width="2"/>
+  <text x="730" y="188" text-anchor="middle" font-weight="600" fill="#E84A10">CHERT MESSAGING SERVICE</text>
+  <text x="730" y="216" text-anchor="middle" font-size="12">console.trychert.com</text>
+  <text x="730" y="240" text-anchor="middle" font-size="11" fill="#555">Verifies signature</text>
+  <text x="730" y="258" text-anchor="middle" font-size="11" fill="#555">Dispatches delivery</text>
+
+  <text x="610" y="60" font-weight="600" fill="#3a3a3a">EXTERNAL</text>
+</svg>

@@ -1,0 +1,121 @@
+---
+title: "Leave an iMessage group chat"
+sidebarTitle: "Leave a group"
+description: "POST /api/v1/chats/:id/leave — leave an iMessage group chat from the pinned line."
+icon: "right-from-bracket"
+---
+
+import NotAvailableYet from '/snippets/not-available-yet.mdx';
+
+<NotAvailableYet />
+
+<Note>
+**Auth.** HMAC v1 or bearer token — see [Authentication](/api/authentication).
+**Status.** Not available yet · **Idempotent:** With an `Idempotency-Key`. Without one, leaving twice returns `1012`.
+</Note>
+
+<Note>
+**Support depends on the phone line.** A line that can do this has `group_changes` in the `capabilities` of [your phone numbers](/api/phone-numbers). Another line returns `4099` or `4001`, a Shared line returns `2005`, and the group does not change. See [Lines, results and events](/api/group-chats/changes).
+</Note>
+
+Leaves an iMessage group chat from the line pinned to this chat. The group must have at least 4 participants before leaving so 3 remain afterward. No body required.
+
+## Request
+
+`POST /api/v1/chats/{id}/leave`
+
+<RequestExample>
+
+```bash cURL
+curl -X POST https://console.chert.dev/api/v1/chats/ch_01H.../leave \
+  -H "x-chert-tenant: $TENANT" \
+  -H "x-chert-signature: v1,$TS,$SIG"
+```
+
+```js Node.js
+const ts = Math.floor(Date.now() / 1000)
+const body = ""
+const sig = crypto.createHmac("sha256", SIGNING_SECRET).update(`${ts}.${body}`).digest("hex")
+const res = await fetch(`https://console.chert.dev/api/v1/chats/${chatId}/leave`, {
+  method: "POST",
+  headers: {
+    "x-chert-tenant": TENANT_SLUG,
+    "x-chert-signature": `v1,${ts},${sig}`,
+  },
+})
+```
+
+```python Python
+import hmac, hashlib, time, requests
+ts = int(time.time())
+body = ""
+sig = hmac.new(SIGNING_SECRET.encode(), f"{ts}.{body}".encode(), hashlib.sha256).hexdigest()
+r = requests.post(
+    f"https://console.chert.dev/api/v1/chats/{chat_id}/leave",
+    headers={
+        "x-chert-tenant": TENANT_SLUG,
+        "x-chert-signature": f"v1,{ts},{sig}",
+    },
+)
+```
+
+</RequestExample>
+
+## Response
+
+<ResponseExample>
+
+```json 200 OK
+{
+  "chat_id": "ch_01H...",
+  "status": "left"
+}
+```
+
+</ResponseExample>
+
+### Path parameters
+
+<ParamField path="id" type="string" required>
+Chat identifier (`ch_…`).
+</ParamField>
+
+<ParamField header="Idempotency-Key" type="string">
+A key of your own for this change, 1 to 128 printable ASCII characters. The same request with the same key never changes the group twice. See [Try again safely](/api/group-chats/changes#try-again-safely).
+</ParamField>
+
+A line can also answer `202` with `{ "chat_id": "...", "status": "accepted" }`: Messages accepted the change and does not show it yet. See [What the answer means](/api/group-chats/changes#what-the-answer-means).
+
+### Response fields
+
+<ResponseField name="chat_id" type="string">
+The chat that was left.
+</ResponseField>
+
+<ResponseField name="status" type="string">
+`"left"` on success, or `"accepted"` with HTTP `202`.
+</ResponseField>
+
+## Errors
+
+| Code | HTTP | When |
+|---|---|---|
+| `1002` | 400 | Group would have fewer than 3 members after leaving. |
+| `1006` | 400 | Chat is a direct message. |
+| `1012` | 409 | The group or the line does not permit the change now, or the `Idempotency-Key` was used for another change. |
+| `2002` | 404 | Chat not found. |
+| `2005` | 403 | The phone line is a Shared line, or another account uses the group. |
+| `3002` | 503 | The phone line is not ready. Nothing changed. Try again. |
+| `4001` | 502 | The change failed. |
+| `4099` | 501 | The phone line cannot change groups. |
+| `4099` | 422 | Group is missing its chat key or has no pinned line. |
+| `4103` | 502 | The result is not known. Ask again with the same `Idempotency-Key`. |
+
+See the full [error code reference](/api/errors).
+
+## See also
+
+- [Lines, results and events](/api/group-chats/changes)
+- [Remove a participant](/api/group-chats/remove-participant)
+- [Add a participant](/api/group-chats/add-participant)
+- [Create a group](/api/group-chats/create)

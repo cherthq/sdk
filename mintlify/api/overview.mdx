@@ -1,0 +1,94 @@
+---
+title: "iMessage API overview"
+sidebarTitle: "Overview"
+description: Send and receive iMessage from any system over HTTP.
+icon: code
+---
+
+<Note>
+**Dedicated with a linked messaging account.** This guide uses the console Messaging API and tenant credentials. Free and Shared projects [poll the Shared inbox](/api/shared-messages). See [Which line and API do I need?](/choose-line).
+</Note>
+
+The Chert Messaging API is a tenant-scoped HTTP API for iMessage. Use it when your product already has a UI and you want Chert to handle lines, delivery, replies, and conversation state.
+
+<Note>
+Chert may route a tenant through different managed delivery infrastructure, but the public API contract stays the same. These docs only cover endpoints Chert supports through the tenant API.
+</Note>
+
+## The model
+
+| Object | What it means |
+|---|---|
+| Tenant | Your isolated workspace. Authenticated by bearer token or HMAC signature. |
+| Phone number | A Chert-managed sender line assigned to your tenant's project. |
+| Chat | A 1:1 or group conversation id used with chat-scoped routes such as `/chats/{id}/messages`. Chat-scoped sends use the chat's current sender line. |
+| Message | One outbound or inbound item in a chat. Message-scoped routes such as `/messages/{id}/react` use the message id, not the chat id. |
+| Event | Durable reply/delivery record delivered by webhook, polling, or SSE. |
+
+## Route ids
+
+| Route family | `{id}` means |
+|---|---|
+| `/api/v1/chats/{id}/...` | `chat_id` |
+| `/api/v1/messages/{id}/...` | `message_id` |
+
+## Common flows
+
+| Goal | API path |
+|---|---|
+| Send one text message fast | `POST /api/v1/send` |
+| Send a native voice note | `POST /api/v1/voice-notes`, then `POST /api/v1/send` with `voice_note` on the same `phone_line_id` |
+| Send a one-time location pin | `POST /api/v1/locations` |
+| Build a conversation UI | `POST /api/v1/chats`, then `POST /api/v1/chats/{id}/messages` |
+| Create a group | `POST /api/v1/chats` with 2-31 recipients in `to` |
+| Change a conversation background | [Set, check, or clear a background](/api/chats/background) on enabled lines |
+| Look up one message | `GET /api/v1/messages/{id}` |
+| Send a file | `POST /api/v1/attachments`, `PUT upload_url`, then send a `media` part |
+| Send multiple images | Upload attachments, then send them through a chat message with `parallel_attachments: true` |
+| React to a message | `POST /api/v1/messages/{id}/react` |
+| Receive replies in production | `POST /api/v1/webhook-subscriptions` |
+| Develop without a public webhook | `GET /api/v1/events/stream` |
+
+## Supported today
+
+This table covers Dedicated. For every feature by plan, including what isn't available yet, see [What works today](/api/what-works-today).
+
+| Capability | Notes |
+|---|---|
+| 1:1 text sends | Use `/send` for the shortest path or `/chats` for first-class conversation objects. |
+| Follow-up messages | Use `/chats/{id}/messages`; the body must be `{ "message": { "parts": [...] } }`. |
+| Rich link previews | Use a `rich_link` part: `{ "type": "rich_link", "url": "https://..." }`. |
+| One-time location pins | Use `/locations` with `latitude` and `longitude` when enabled on the selected sender line. This is not ongoing Live Location sharing. |
+| Native voice notes | Stage genuine CAF or uncompressed WAV through `/voice-notes`, then send the temporary ID with `voice_note` on the same enabled sender line. Voice notes are not generic attachments. |
+| Attachments | Upload first, then reference `attachment_id` in a `media` part. Create group chats with text first; send media and rich links through `/chats/{id}/messages` after the group exists. |
+| Multiple-image attachments | Send multiple uploaded images through `/chats/{id}/messages` with `parallel_attachments: true`. It can render as one grouped iMessage on supported Apple devices. |
+| Group chats | Create with 2-31 recipients. Use text for the first group message. A group that a person adds your line to also gets a `chat.id`. Renaming a group and changing its members aren't available yet. |
+| Tapbacks | Six standard iMessage reactions in one-to-one chats: `love`, `like`, `dislike`, `laugh`, `emphasize`, `question`. |
+| Edit and unsend | On most lines. [Change a sent text](/api/messages/edit), or [take it back](/api/messages/unsend) within two minutes. |
+| Effects, bold text and animated text | On most lines. See [effects](/api/chats/send-message#add-an-effect), [text formatting](/api/text-formatting) and [animated text](/api/mentions-and-animated-text). |
+| Read receipts | Mark a chat as read with `/chats/{id}/mark-read`. The person sees Read when read receipts are on. |
+| Typing indicator | Best-effort on existing pinned one-to-one chats. Treat it as a UI signal, not a delivery guarantee. |
+| Webhooks and events | `message.received` is the recommended real-time inbound event. Legacy `lead_reply` remains available. |
+
+## Where to go next
+
+| Goal | Read |
+|---|---|
+| First send | [Quickstart](/api/quickstart) |
+| Keep code that you wrote for Linq or Sendblue | [Switch from Linq or Sendblue](/api/switch-from-linq-or-sendblue) |
+| Copy common flows | [Usage examples](/api/usage-examples) |
+| Auth | [Authentication](/api/authentication) |
+| Conversation API | [Create a chat](/api/chats/create) |
+| Group chats | [Create a group](/api/group-chats/create) |
+| Voice notes | [Voice notes](/api/voice-notes) |
+| Attachments | [Attachments](/api/attachments) |
+| Replies | [Receiving replies](/api/receiving-replies) |
+| Errors | [Errors](/api/errors) |
+
+## Line-enabled capabilities
+
+[Text formatting](/api/text-formatting), [location cards](/api/locations),
+[message edits](/api/messages/edit), [unsend](/api/messages/unsend), [backgrounds](/api/chats/background), and grouped images have line-specific
+availability. Confirm enablement and use the request/response contract for that
+line. Inbound [custom emoji reactions](/api/receiving-replies#custom-emoji-reactions)
+are separate from the six standard outbound tapbacks.

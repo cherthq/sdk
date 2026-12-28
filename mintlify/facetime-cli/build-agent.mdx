@@ -1,0 +1,67 @@
+---
+title: "Build your first FaceTime agent"
+sidebarTitle: "Build your first agent"
+description: "Run the voice starter, connect it to your line and call it. Chert includes LiveKit."
+---
+
+Use this path to run your own JavaScript and model. For Python, use the [Python starter](#python). For a hosted voice agent, follow the [existing project quickstart](/facetime-cli/existing-project). For video, use the [video starter](/facetime-cli/video).
+
+## Create the local project
+
+Use Node 24 and [sign in to the right project](/facetime-cli/existing-project#select-your-project). Stop before the hosted agent step. Start in a writable directory.
+
+```bash
+chert new study-agent
+cd study-agent
+npm install
+npm run check
+```
+
+Edit `.env.local` privately. Set `OPENAI_API_KEY` to a key with Realtime access and available credit. Keep `AGENT_NAME=study-agent` in both processes. Edit the instructions and greeting in `agent.mjs` to change what the agent does.
+
+## Choose a room
+
+Chert includes [LiveKit](/facetime/livekit) on every plan, so the starter needs no LiveKit account.
+
+- **Chert rooms (default).** Leave `LIVEKIT_URL=`, `LIVEKIT_API_KEY=` and `LIVEKIT_API_SECRET=` empty in `.env.local`. The `YOUR_` placeholders count as empty. Clear any `LIVEKIT_*` values in your shell. Run the starter and `chert dev` as the same user on the same machine: `chert dev` gives the starter a room token for each call.
+- **Your own LiveKit project.** Fill in all three values from one [LiveKit project](https://cloud.livekit.io). The starter and `chert dev` both read them. LiveKit bills you for it. See [when to choose this](/facetime/livekit#your-own-livekit).
+
+A LiveKit worker that registers with an API key and secret [needs its own LiveKit project](/facetime/livekit#limit). To use Chert rooms with your own Node.js agent, look at `chert-rooms.mjs` in the starter: it joins each call with the token from `chert dev`.
+
+## Connect it to FaceTime
+
+Start `npm start` in the agent folder. In a second terminal there, run `chert dev --agent study-agent`. With Chert rooms, wait for `chert dev` to report **connected and ready for calls in Chert rooms**. With your own LiveKit, wait for it to report a waiting room. [Connect and test](/facetime-cli/quickstart) has the full steps. Keep both running. Call the assigned line from a [joined phone](/facetime/join-by-text).
+
+### Run on a server
+
+For a remote test, install Node 24, the CLI and tmux on the host. Sign in there with device login, create the folder there and configure it as above. In that folder run:
+
+```bash
+tmux new-session -d -s study -n agent 'npm start'
+tmux new-window -t study -n line 'chert dev --agent study-agent'
+tmux attach -t study
+```
+
+Switch windows with Ctrl+B then N. Check both logs before calling. Detach with Ctrl+B then D to keep both running after SSH disconnects. Reattach with `tmux attach -t study`. After hangup, stop the connector with Ctrl+C, wait for release, then stop the agent. This setup doesn't restart failed processes or survive a reboot.
+
+## Why the starter waits
+
+A LiveKit job can start before the phone connects. The generated `greet.mjs` checks existing room metadata and subsequent updates. It greets once on [bridge readiness](/facetime/troubleshooting#facetime-connects-and-then-ends). Keep this behavior when adapting the starter.
+
+## Identify the call
+
+Room metadata from `chert dev` carries `chert_call`, a call ID. A participant like `chert-bridge-<call id>` represents the bridge. Neither value identifies the person. On your server, use the call ID to [read the call](/facetime/calls-api#caller-identity). When captured, `data.from` contains a phone number or email. Handle null and missing values. Don't use that observation as proof of identity or to resolve masked text senders.
+
+## Python
+
+The CLI package includes a voice starter in Python. It needs Python 3.11 or later. With a global npm install of the CLI, copy it to a new folder:
+
+```bash
+cp -R "$(npm root -g)/@trychert/facetime/examples/python-agent" study-agent-python
+```
+
+Then follow the `README.md` in that folder. It uses Chert's LiveKit the same way: leave the three `LIVEKIT_` values empty, run `python agent.py start`, then `chert dev` in the same folder. To connect a Python agent you already have, copy `chert_rooms.py` and `greet.py` next to it. The README shows the two lines to change.
+
+## Already have a TypeScript agent?
+
+Keep your build and start commands. An agent that registers with LiveKit uses [your own LiveKit project](/facetime/livekit#limit). Match LiveKit's `ServerOptions.agentName` to the CLI dispatch name. Join promptly, publish audio, and follow the same greeting and test steps.

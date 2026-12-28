@@ -1,0 +1,260 @@
+---
+title: "Switch from Linq or Sendblue"
+sidebarTitle: "Switch from Linq or Sendblue"
+description: "Keep your Linq or Sendblue code. Change the base URL and the key, then send from your Chert number."
+icon: right-left
+---
+
+<Note>
+**Dedicated with a linked iMessage account.** Free and Shared projects can't use these addresses. Without a linked account, each call answers `409` and nothing is sent. See [Which line and API do I need?](/choose-line).
+</Note>
+
+Chert answers the Linq Partner API v3 and the Sendblue API in their own formats. Your client, request bodies and webhook handler can stay. Some features work differently or aren't available, so read [What isn't supported](#what-isnt-supported) before you move traffic.
+
+## Change the base URL and the key
+
+Create a [project API key](/facetime/authentication#project-keys) with `facetime:read` and `facetime:write`, and copy your project ID. Keep the key on your server.
+
+| | Linq | Sendblue |
+|---|---|---|
+| Base URL | `https://app.chert.dev/api/linq/<project ID>` | `https://app.chert.dev/api/sendblue` |
+| Paths | `/v3/...`, as before | `/api/...`, as before |
+| Authentication | `Authorization: Bearer <project API key>` | `sb-api-key-id: <project ID>` and `sb-api-secret-key: <project API key>` |
+| Official Node.js and Python SDKs | `LINQ_API_V3_BASE_URL`, `LINQ_API_V3_API_KEY` | `SENDBLUE_API_BASE_URL`, `SENDBLUE_API_API_KEY` (project ID), `SENDBLUE_API_API_SECRET` (project API key) |
+
+If your code passes the base URL or key to the client directly, change it there. A value in code wins over the environment variable.
+
+<a id="signing-secret" />
+
+### With a signing secret
+
+If you use the [signing secret](/api/authentication) of the Messaging API, not a project key, use these values:
+
+| | Linq | Sendblue |
+|---|---|---|
+| Base URL | `https://console.chert.dev/api/linq` | `https://console.chert.dev/api/sendblue` |
+| Key | `Authorization: Bearer <signing secret>` | `sb-api-secret-key: <signing secret>` |
+
+## Send your first message
+
+Both examples send a real iMessage. Use a number you control.
+
+<Tabs>
+<Tab title="Linq">
+
+List your Chert numbers, then use one as `from`.
+
+```bash
+export LINQ_BASE="https://app.chert.dev/api/linq/$CHERT_PROJECT_ID"
+
+curl "$LINQ_BASE/v3/phone_numbers" \
+  -H "Authorization: Bearer $CHERT_API_KEY"
+
+curl -X POST "$LINQ_BASE/v3/chats" \
+  -H "Authorization: Bearer $CHERT_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "from": "+14155550100",
+    "to": ["+14155550123"],
+    "message": {
+      "parts": [{ "type": "text", "value": "Hello from Chert" }],
+      "idempotency_key": "hello-1"
+    }
+  }'
+```
+
+The answer is `201`. Keep `chat.id` for the next message and `chat.message.id` for reactions and status. A send to an existing chat answers `202`.
+
+</Tab>
+<Tab title="Sendblue">
+
+List your Chert numbers, then use one as `from_number`.
+
+```bash
+export SENDBLUE_BASE="https://app.chert.dev/api/sendblue"
+
+curl "$SENDBLUE_BASE/api/lines" \
+  -H "sb-api-key-id: $CHERT_PROJECT_ID" \
+  -H "sb-api-secret-key: $CHERT_API_KEY"
+
+curl -X POST "$SENDBLUE_BASE/api/send-message" \
+  -H "sb-api-key-id: $CHERT_PROJECT_ID" \
+  -H "sb-api-secret-key: $CHERT_API_KEY" \
+  -H "Idempotency-Key: hello-1" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "from_number": "+14155550100",
+    "number": "+14155550123",
+    "content": "Hello from Chert"
+  }'
+```
+
+Keep `message_handle` for reactions, replies and status.
+
+</Tab>
+</Tabs>
+
+Then:
+
+1. Replace your old sender numbers with your Chert numbers.
+2. [Create your webhooks again](#webhooks). They don't move.
+3. Start with new chats. Chert doesn't know chat IDs, message IDs or history from your old provider.
+
+## Read the warning header
+
+When Chert sends a message without something you asked for, the call still succeeds. The `X-Chert-Warning` response header names what changed, for example `effect_not_supported`. Log this header while you test.
+
+## Linq calls
+
+| Call | On Chert |
+|---|---|
+| `POST /v3/chats` | Starts a one-to-one chat or a group. The first message to a new group must be text, with no link or file. |
+| `POST /v3/messages` | Uses the latest chat with the same people. If there is none, Chert picks one of your lines. |
+| `POST /v3/chats/{id}/messages` | Sends in the chat. |
+| `GET /v3/chats`, `GET /v3/chats/{id}`, `GET /v3/chats/{id}/messages` | Pages of 1 to 100. A chat's message list holds its latest 200 messages. |
+| `GET /v3/messages/{id}` | Reads one message and its delivery status. |
+| `PATCH /v3/messages/{id}` | Edits a message, [on some lines](/api/messages/edit). |
+| `POST /v3/messages/{id}/reactions` | Adds one of the six tapbacks in a one-to-one chat. A custom emoji works [on some lines](/api/messages/react#send-a-custom-emoji). |
+| `POST` or `DELETE /v3/chats/{id}/typing` | Starts or stops typing, in a one-to-one chat. |
+| `POST /v3/chats/{id}/read` | Marks the chat as read. |
+| `POST /v3/chats/{id}/voicememo` | Sends the audio as a file, not as a voice message. |
+| `POST /v3/chats/{id}/share_contact_card` | Shares the line's [contact card](/api/contact-sharing/share-info). |
+| `POST /v3/attachments` | Files up to 4.5 MB. For a larger file, send a `media` part with a public `url`. |
+| `GET /v3/phone_numbers` | Lists your lines. `line_status` is `ACTIVE` when the line can send and `FLAGGED` when it can't. The reputation is always `HEALTHY`. |
+| `POST /v3/capability/check_imessage` | Doesn't check the person yet. It answers yes for any valid number, so don't use it to clean a list. |
+| `/v3/webhook-subscriptions`, `GET /v3/webhook-events` | Create, list, change and delete. See [Webhooks](#webhooks). |
+
+### Linq message fields
+
+| Field | On Chert |
+|---|---|
+| `parts[].type: "text"` | Sent as text. |
+| `parts[].type: "media"` | Sent from `url` or `attachment_id`. With `sticker: true`, it goes out as a normal image. |
+| `parts[].type: "link"` | Sent as a rich link preview. |
+| `idempotency_key` | The same key returns the first answer. If the first try failed and nothing went out, the same key sends again. Two sends without a key are two messages. |
+| `text_decorations` | Bold, italic, underline and strikethrough, [on some lines](/api/text-formatting), in an existing one-to-one chat and a message with one text part. Otherwise the text goes out plain. |
+| `subject` | Sent as the first line of the text. |
+| `effect` | Plays with one plain text on most lines. In any other message, the text goes out without it. |
+| `reply_to` | Not available yet. The message goes out without it. |
+| `mention`, `inline_stickers` | Not sent. The text goes out without them. |
+| `preferred_service` | Leave it out. `sms` and `rcs` answer `409`, and nothing is sent. |
+
+## Sendblue calls
+
+| Call | On Chert |
+|---|---|
+| `POST /api/send-message` | Sends to one person. Without `from_number`, it uses your latest chat with that person, or Chert picks one of your lines. |
+| `POST /api/send-group-message` | Send with `group_id`, or start a group with `numbers` and `from_number`. The first message to a new group must be text, with no link or file. |
+| `GET /api/v2/groups/{group_id}` | Reads a group. |
+| `POST /api/send-reaction` | Adds one of the six tapbacks in a one-to-one chat. One emoji works [on some lines](/api/messages/react#send-a-custom-emoji). |
+| `POST /api/send-typing-indicator`, `POST /api/mark-read` | Work after you have a chat with that person. |
+| `GET /api/status`, `GET /api/v2/messages/{message_handle}` | Read one message. `GET /api/status` takes `handle`. |
+| `GET /api/v2/messages` | Newest first. `limit` is 1 to 100, and `offset` plus `limit` is at most 1,000. To go further back, use `created_at_lte`. You can't filter by `updated_at`. |
+| `POST /api/upload-file` | Files up to 4.5 MB. |
+| `POST /api/upload-media-object` | Returns the same public `media_url`. You can also send that address directly. |
+| `GET /api/lines`, `GET /api/v2/lines/state` | List your lines. The state is always `ONLINE`, so don't use it as a health check. |
+| `GET /api/evaluate-service` | Doesn't check the person yet. It answers `iMessage` for any valid number. |
+| `/api/account/webhooks` | Read, add, replace and delete. See [Webhooks](#webhooks). |
+
+### Sendblue message fields
+
+| Field | On Chert |
+|---|---|
+| `content` | Sent as text. |
+| `media_url` | Must be a public address. |
+| `from_number` | Must be one of your Chert numbers. |
+| `text_formatting` | Not applied. The text goes out plain. To send formatted text, use [Chert's own call](/api/text-formatting). |
+| `send_style`, `reply_to` | No line has these yet. The message goes out without them. |
+| `status_callback` | Chert calls it for sent, delivered and failed, with at most two tries. Use an `outbound` webhook when you need every update. |
+| `Idempotency-Key` header | The same key returns the first answer. If the first try failed and nothing went out, the same key sends again. |
+
+The status is `QUEUED`, `SENT`, `DELIVERED` or `ERROR` for a message you send, and `RECEIVED` for a message from a person. `opted_out` is always `false`, so [act on STOP](/api/opt-outs) in your own code.
+
+<a id="webhooks" />
+
+## Webhooks
+
+Webhooks that you create through these addresses get the Linq or Sendblue payload. Your other [Chert webhooks](/api/webhook-subscriptions) don't change.
+
+| | Linq | Sendblue |
+|---|---|---|
+| Create | `POST /v3/webhook-subscriptions` with `target_url` and `subscribed_events` | `POST /api/account/webhooks` with `type` and `webhooks` |
+| Events you get | `message.received`, `message.sent`, `message.delivered`, `message.failed`, `reaction.added`, `reaction.removed` | `receive` for texts from people. `outbound` for sent, delivered and failed. |
+| Events you don't get | Read receipts, typing and every other event. The call succeeds, and the warning header starts with `events_not_delivered`. | Reactions, typing, calls, contacts and line events. The call succeeds, and the warning header names `webhook_type_not_sent_<type>`. |
+| Secret | Returned once, when you create the subscription. To keep your current one, send it as `signing_secret` (`whsec_...`). | Set `secret` on each webhook, or `globalSecret` for all. Answers never show it. |
+| How to check it | `webhook-signature`, or the older `X-Webhook-Signature`. Both are on each delivery. | Compare `sb-signing-secret` with your secret. There is no `X-Sendblue-Signature` header. |
+| Choose lines | All lines. `phone_numbers` must be empty or list each of your lines. | `sendblue_numbers`, with your own Chert numbers. |
+
+For Linq, add `?version=2025-01-01` to `target_url` to get the older payload. The default is `2026-02-03`.
+
+<Tabs>
+<Tab title="Linq">
+
+```bash
+curl -X POST "https://app.chert.dev/api/linq/$CHERT_PROJECT_ID/v3/webhook-subscriptions" \
+  -H "Authorization: Bearer $CHERT_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "target_url": "https://example.com/webhooks/linq",
+    "subscribed_events": ["message.received", "message.delivered", "message.failed"]
+  }'
+```
+
+</Tab>
+<Tab title="Sendblue">
+
+```bash
+curl -X POST "https://app.chert.dev/api/sendblue/api/account/webhooks" \
+  -H "sb-api-key-id: $CHERT_PROJECT_ID" \
+  -H "sb-api-secret-key: $CHERT_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "type": "receive",
+    "webhooks": [
+      { "url": "https://example.com/webhooks/sendblue", "secret": "replace-with-a-long-random-value" }
+    ]
+  }'
+```
+
+</Tab>
+</Tabs>
+
+Retries follow [Chert's rules](/api/webhook-subscriptions#delivery-and-replay), not those of Linq or Sendblue. Your handler can get the same event more than once.
+
+<a id="what-isnt-supported" />
+
+## What isn't supported
+
+These calls are refused, and nothing is sent. Linq calls answer `403` with code `2011`. Sendblue calls answer `400`.
+
+| Feature | Linq | Sendblue |
+|---|---|---|
+| Polls | Polls in a chat, and votes | |
+| Location | Location in a chat | `request-location`, `location` |
+| Chat backgrounds | Use [Chert's own call](/api/chats/background) | |
+| App cards, App Clips, message experiences | `imessage_app` and `app_clip` parts, `experience` | `app_card` |
+| Carousels | | `send-carousel` |
+| Empty groups | | `create-group`. Start a group with your first message. |
+| RCS checks | `check_rcs` | `check-capabilities`, `check-rcs-availability` |
+| Contacts and block lists | `contact_card`, `blocked_handles` | Contacts, blocks, contact sharing |
+| Reactions with an image or sticker | Refused | Refused |
+| Payments, SIP, verification, seats, calls | `payment_requests`, `sip-profiles` | Verify, seats, FaceTime |
+
+These calls exist, but no line has the feature yet, so they fail:
+
+- Rename a group, add or remove a person, or leave a group. See [Group changes](/api/group-chats/changes).
+- Take back a standard tapback. See [Reactions](/api/messages/react#remove-a-standard-tapback).
+
+## Errors and retries
+
+Errors keep the Linq or Sendblue format.
+
+| Status | Meaning | What to do |
+|---|---|---|
+| `401` | The key is wrong. A Linq call without a key also gets this. | Use a project API key that starts with `ftk_`. |
+| `403` | A Sendblue key header is missing, the key lacks a scope, or the feature isn't supported. | Read the error message. Use a key with `facetime:write` to send. |
+| `409` with `This project has no iMessage line yet` | The project has no linked iMessage account. | Check the project ID. Free and Shared projects use [Shared messages](/api/shared-messages). |
+| `413` | The request is too large. JSON can be 1 MB, and a file 4.5 MB. | For a larger file, send its public address. |
+| `502` on a send | Chert lost the answer. The message can be out already. | Read the chat's messages before you send again. |
+
+`x-should-retry: false` means that you must not repeat the call as it is. The official SDKs follow this header.

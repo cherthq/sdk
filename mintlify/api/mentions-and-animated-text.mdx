@@ -1,0 +1,112 @@
+---
+title: "Mentions and animated text"
+sidebarTitle: "Mentions and animated text"
+description: "Name a person in an iMessage group, animate words, and read both in what people send."
+---
+
+Put `mentions` or `text_animations` on the text part of a message to an existing
+chat. A mention names one person of a group. An animation moves a word, or the
+whole text.
+
+<Note>
+Dedicated, on most lines. `capabilities` in
+[List phone numbers](/api/phone-numbers) names `mentions` and `text_animations`
+for a line that has them. On any other line a call with `mentions` returns `422`
+with code `4099` and nothing is sent. A text with `text_animations` goes out
+without the animation, and the answer carries
+`warnings: ["text_animations_not_sent"]`. How a mention or an animation looks depends on the device of the
+person, so send one to a phone that you control first.
+</Note>
+
+## Mention a person in a group
+
+```bash
+curl "https://console.chert.dev/api/v1/chats/$GROUP_CHAT_ID/messages" \
+  -H "Authorization: Bearer $CHERT_SIGNING_SECRET" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "message": {
+      "idempotency_key": "mention-001",
+      "parts": [{
+        "type": "text",
+        "value": "Alice, can you join at five?",
+        "mentions": [{ "range": [0, 5], "handle": "+15550000003" }]
+      }]
+    }
+  }'
+```
+
+| Field | Notes |
+|---|---|
+| `range` | The words that name the person, as `[start, end)`. |
+| `handle` | The phone number with its country code, or the Apple Account email, that the person has in this group. |
+
+The person must be in the group. If not, the call returns `422` with code `4099`
+and nothing is sent. A mention in a chat with one person is refused too.
+
+## Animate text
+
+```json
+{
+  "message": {
+    "idempotency_key": "animated-001",
+    "parts": [{
+      "type": "text",
+      "value": "We did it 🎉 see you soon",
+      "text_animations": [{ "range": [0, 9], "animation": "explode" }]
+    }]
+  }
+}
+```
+
+`animation` is one of `big`, `small`, `shake`, `nod`, `explode`, `ripple`,
+`bloom` and `jitter`. Leave out `range` to animate the whole text. It works in a
+chat with one person, addressed by phone number, and in a group.
+
+## Rules for ranges
+
+- A range starts at 0, and its end is not part of it. It counts UTF-16 units, the
+  length that JavaScript gives: `"🎉".length` is 2.
+- A range must not cut an emoji in two.
+- Mentions, animations and [text styles](/api/text-formatting) can be in one
+  text, but their ranges must not overlap.
+- The message has one text part, and no `reply_to`, `effect` or attachment.
+- The first message of a new chat cannot have a mention. An animation in it is
+  left out, with the same warning. Send a plain text first.
+
+A request that breaks a rule returns `400` with code `1002`, and the message says
+which entry is wrong.
+
+## What the answer means
+
+`202` with `status: "queued"` means that Messages on the line took the text.
+`GET /api/v1/messages/{id}` then gives `sent` when the
+message is in the message database of the line, and `failed` when Messages could
+not send it. In a chat with one person it also gives `delivered` and `read`.
+
+| Status | Code | Meaning |
+|---|---|---|
+| `422` | `4099` | The line, the chat or the person cannot have it. Nothing was sent. |
+| `503` | `3002` | The line is not ready. Nothing was sent. Send the same request again, with the same key. |
+| `502` | `4103` | The result is not known. Do not send it again; read the message by the `message_id` of the answer. |
+
+A request with an `idempotency_key` that you used before gives the first answer
+and sends nothing.
+
+## In what people send
+
+On a line that has the feature, a text part of `message.received` and of the
+[message list](/api/chats/list-messages) has the same fields:
+
+```json
+{
+  "type": "text",
+  "value": "Hey Agent, wow",
+  "mentions": [{ "range": [4, 9], "handle": "+15550000001" }],
+  "text_animations": [{ "range": [11, 14], "animation": "shake" }]
+}
+```
+
+To know if a person called your agent in a group, compare each `handle` with the
+number of your line. A field is absent when the message has none, or when the
+line does not have the feature. `value` always has the whole text.

@@ -1,0 +1,50 @@
+---
+title: "FaceTime errors and failure semantics"
+sidebarTitle: "Errors and failure semantics"
+description: "Diagnose invalid requests, credentials, and failed calls."
+---
+
+## Error response
+
+API errors include a machine-readable code, a message, and a request ID. Keep the request ID for troubleshooting, without logging API keys or room tokens.
+
+```json
+{
+  "error": {
+    "code": "invalid_request",
+    "message": "Request validation failed"
+  },
+  "request_id": "<request UUID>"
+}
+```
+
+<a id="error-codes" />
+
+## Common API errors
+
+| Code | What to check |
+| --- | --- |
+| `invalid_json` | The request body must be valid JSON. |
+| `invalid_request` | Check required fields, field types, and UUIDs. |
+| `idempotency_key_required` | Supply an `Idempotency-Key` of 8–200 characters for call creation. |
+| `chert_rooms_unavailable`, `call_ended`, `call_uses_own_livekit` | See [LiveKit errors](/facetime/livekit#errors). |
+| `invalid_livekit_url` | Use a secure `wss://` URL on the default port or 443, without embedded credentials or a fragment. |
+| `invalid_token_grants` | Check the bridge token's room, join/publish/subscribe grants, identity, and validity window. |
+| `invalid_participant_identity` | Supply a nonempty remote participant identity. |
+| `session_expired` | Mint a fresh, valid bridge token. |
+| `not_found` | Check the resource ID and project. |
+| `invalid_state` | The resource cannot perform this operation in its current state. |
+| `line_busy` | `409`. The line is on another call or still finishing one. Retry when that call ends. On a shared line, you can [wait in the queue](/facetime/limits#waitlists-queues-and-group-capacity). |
+| `line_id_required` | `400`. The project has more than one line. Send `line_id`. |
+| `recipient_not_verified` | `403`. On Free and Shared, the recipient must be a phone that [joined](/facetime/join-by-text) your project on this line. |
+| `shared_minutes_limit`, `shared_day_boundary` | `429`. The FaceTime minutes left today can't cover the call. New minutes start at 00:00 UTC. |
+| `credit_exhausted` | `402`. The trial's minutes are used up or the trial ended. Check [Billing](https://app.chert.dev/billing). |
+| `shared_contact_limit` | `429`. The project reached its [contact limit](/facetime/limits#plan-limits). |
+
+Some errors also have `error.details`. When it holds `next_step`, that sentence says what to do next.
+
+For authentication failures, verify both your bearer key and `X-Chert-Project-Id`, including the required read or write scope.
+
+## Call failures
+
+A successful API request does not guarantee a completed call. Inspect the call's status, terminal reason, and recorded events. Check worker readiness, webhook response timing, token validity, and the room's audio publishers. Avoid retrying an outbound creation with a new idempotency key until you have checked whether the original request created a call.

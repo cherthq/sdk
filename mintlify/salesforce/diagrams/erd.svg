@@ -1,0 +1,87 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 520" font-family="'General Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12" role="img" aria-labelledby="title-sf-erd">
+  <title id="title-sf-erd">Entity relationships: Lead and Contact each have many Chert_Message__c rows configured by Chert_Tenant__mdt.</title>
+  <rect x="0" y="0" width="1000" height="520" fill="#F7F5EF"/>
+  <text x="20" y="32" font-weight="600" font-size="14" fill="#3a3a3a">Entity Relationship</text>
+
+  <!-- Lead -->
+  <g>
+    <rect x="60" y="80" width="220" height="160" rx="6" fill="#FFFDF8" stroke="#1B5DCC" stroke-width="1.5"/>
+    <rect x="60" y="80" width="220" height="28" rx="6" fill="#EDF3FE" stroke="#1B5DCC" stroke-width="1.5"/>
+    <text x="170" y="100" text-anchor="middle" font-weight="600" fill="#1B5DCC">Lead (standard)</text>
+    <text x="78" y="128" font-family="'JetBrains Mono', ui-monospace, Menlo, monospace" fill="#3a3a3a">Id</text>
+    <text x="78" y="148" font-family="'JetBrains Mono', ui-monospace, Menlo, monospace">Phone</text>
+    <text x="78" y="168" font-family="'JetBrains Mono', ui-monospace, Menlo, monospace">MobilePhone</text>
+    <text x="78" y="188" font-family="'JetBrains Mono', ui-monospace, Menlo, monospace">LinkedIn_URL__c</text>
+    <text x="78" y="208" font-family="'JetBrains Mono', ui-monospace, Menlo, monospace">Chert_Phone_Source__c</text>
+    <text x="78" y="228" font-family="'JetBrains Mono', ui-monospace, Menlo, monospace">Chert_Phone_Confidence__c</text>
+  </g>
+
+  <!-- Contact -->
+  <g>
+    <rect x="60" y="280" width="220" height="180" rx="6" fill="#FFFDF8" stroke="#1B5DCC" stroke-width="1.5"/>
+    <rect x="60" y="280" width="220" height="28" rx="6" fill="#EDF3FE" stroke="#1B5DCC" stroke-width="1.5"/>
+    <text x="170" y="300" text-anchor="middle" font-weight="600" fill="#1B5DCC">Contact (standard)</text>
+    <text x="78" y="328" font-family="'JetBrains Mono', ui-monospace, Menlo, monospace">Id</text>
+    <text x="78" y="348" font-family="'JetBrains Mono', ui-monospace, Menlo, monospace">MobilePhone</text>
+    <text x="78" y="368" font-family="'JetBrains Mono', ui-monospace, Menlo, monospace">LinkedIn_URL__c</text>
+    <text x="78" y="388" font-family="'JetBrains Mono', ui-monospace, Menlo, monospace">Chert_Phone_Source__c</text>
+    <text x="78" y="408" font-family="'JetBrains Mono', ui-monospace, Menlo, monospace">Chert_Phone_Confidence__c</text>
+    <text x="78" y="428" font-family="'JetBrains Mono', ui-monospace, Menlo, monospace">Chert_Last_Enriched_At__c</text>
+    <text x="78" y="448" font-family="'JetBrains Mono', ui-monospace, Menlo, monospace">Chert_Enrichment_Status__c</text>
+  </g>
+
+  <!-- Chert_Message__c -->
+  <g>
+    <rect x="430" y="180" width="240" height="200" rx="6" fill="#FFFDF8" stroke="#E84A10" stroke-width="1.5"/>
+    <rect x="430" y="180" width="240" height="28" rx="6" fill="#FFEDE5" stroke="#E84A10" stroke-width="1.5"/>
+    <text x="550" y="200" text-anchor="middle" font-weight="600" fill="#E84A10">Chert_Message__c</text>
+    <text x="448" y="228" font-family="'JetBrains Mono', ui-monospace, Menlo, monospace">Id</text>
+    <text x="448" y="248" font-family="'JetBrains Mono', ui-monospace, Menlo, monospace">Lead__c · Lookup(Lead)</text>
+    <text x="448" y="268" font-family="'JetBrains Mono', ui-monospace, Menlo, monospace">Contact__c · Lookup(Contact)</text>
+    <text x="448" y="288" font-family="'JetBrains Mono', ui-monospace, Menlo, monospace">Direction__c · Picklist</text>
+    <text x="448" y="308" font-family="'JetBrains Mono', ui-monospace, Menlo, monospace">Text__c · LongTextArea</text>
+    <text x="448" y="328" font-family="'JetBrains Mono', ui-monospace, Menlo, monospace">Sent_At__c · DateTime</text>
+    <text x="448" y="348" font-family="'JetBrains Mono', ui-monospace, Menlo, monospace">Delivered__c · Checkbox</text>
+    <text x="448" y="368" font-family="'JetBrains Mono', ui-monospace, Menlo, monospace">Chert_Message_Id__c · ExtId</text>
+  </g>
+
+  <!-- Chert_Tenant__mdt -->
+  <g>
+    <rect x="730" y="100" width="240" height="160" rx="6" fill="#FFFDF8" stroke="#E84A10" stroke-width="1.5"/>
+    <rect x="730" y="100" width="240" height="28" rx="6" fill="#FFEDE5" stroke="#E84A10" stroke-width="1.5"/>
+    <text x="850" y="120" text-anchor="middle" font-weight="600" fill="#E84A10">Chert_Tenant__mdt</text>
+    <text x="748" y="148" font-family="'JetBrains Mono', ui-monospace, Menlo, monospace">DeveloperName</text>
+    <text x="748" y="168" font-family="'JetBrains Mono', ui-monospace, Menlo, monospace">Tenant_Slug__c</text>
+    <text x="748" y="188" font-family="'JetBrains Mono', ui-monospace, Menlo, monospace">Signing_Secret__c</text>
+    <text x="748" y="208" font-family="'JetBrains Mono', ui-monospace, Menlo, monospace">Ingest_Token__c</text>
+    <text x="748" y="228" font-family="'JetBrains Mono', ui-monospace, Menlo, monospace">Chert_Base_URL__c</text>
+    <text x="748" y="252" font-style="italic" font-size="11" fill="#555" text-anchor="start">Single record: Default</text>
+  </g>
+
+  <!-- Crow's-foot lines -->
+  <g stroke="#3a3a3a" stroke-width="1.5" fill="none">
+    <!-- Lead 1..* -->
+    <path d="M 280,160 L 360,160 L 360,260 L 430,260"/>
+    <!-- Contact 1..* -->
+    <path d="M 280,360 L 360,360 L 360,300 L 430,300"/>
+  </g>
+
+  <!-- Crow's-foot endpoints -->
+  <g fill="none" stroke="#3a3a3a" stroke-width="1.5">
+    <path d="M 425,255 L 432,260 L 425,265 M 425,250 L 432,260 M 425,270 L 432,260"/>
+    <path d="M 425,295 L 432,300 L 425,305 M 425,290 L 432,300 M 425,310 L 432,300"/>
+  </g>
+
+  <!-- One-side ticks -->
+  <g stroke="#3a3a3a" stroke-width="1.5">
+    <line x1="290" y1="155" x2="290" y2="165"/>
+    <line x1="290" y1="355" x2="290" y2="365"/>
+  </g>
+
+  <text x="380" y="155" font-size="10" fill="#555">0..1</text>
+  <text x="380" y="375" font-size="10" fill="#555">0..1</text>
+  <text x="370" y="270" font-size="10" fill="#555">0..*</text>
+  <text x="370" y="320" font-size="10" fill="#555">0..*</text>
+
+  <text x="20" y="490" font-size="11" fill="#555">Each Chert_Message__c has at most one Lead lookup and at most one Contact lookup; exactly one is populated.</text>
+</svg>

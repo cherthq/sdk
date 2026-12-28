@@ -1,0 +1,146 @@
+# Chert docs
+
+> Chert provides iMessage and FaceTime infrastructure for agents and applications. Chert is independent of Apple. This docs site covers the Messaging API, FaceTime, the CLI, and Salesforce, HubSpot, and Slack integrations.
+
+## Start here for AI agents
+
+- [Which line and API do I need?](https://docs.chert.dev/choose-line)
+- [Quickstart: a Shared project that already exists](https://docs.chert.dev/facetime-cli/existing-project)
+- [Let people join a Shared line by text](https://docs.chert.dev/facetime/join-by-text): Join codes, your own phrase in place of the code, invite links, expiry and limits
+- [Receive and reply to texts on Shared](https://docs.chert.dev/api/shared-messages)
+- [What works today, by plan: features you can use now, and guides for features that are not turned on yet](https://docs.chert.dev/api/what-works-today)
+- [Troubleshooting](https://docs.chert.dev/facetime/troubleshooting)
+
+- [Plan limits and capacity](https://docs.chert.dev/facetime/limits)
+- Connect Claude Code to Chert over MCP with read access to the project, lines, messages and calls: `claude mcp add --transport http chert https://app.chert.dev/api/mcp`, then `claude mcp login chert` to sign in once in the browser. An agent with no person to sign in follows https://app.chert.dev/api/mcp/setup. Guide: https://docs.chert.dev/claude-code
+- Set up a FaceTime and iMessage line from the terminal: follow the agent runbook at https://chert.dev/setup.md. It names the CLI version to run.
+- Ask your user before you send a real iMessage or place a FaceTime call.
+
+## Compare and choose (guides on chert.dev)
+
+- [How to let users text your AI agent on iMessage](https://chert.dev/blog/text-your-ai-agent-on-imessage)
+- [How to give an AI agent a phone number](https://chert.dev/blog/give-an-ai-agent-a-phone-number)
+- [Best iMessage API for AI agents in 2026](https://chert.dev/blog/best-imessage-api-for-ai-agents)
+- [Sendblue alternatives for AI agents](https://chert.dev/blog/sendblue-alternatives-for-ai-agents)
+- [iMessage API pricing in 2026](https://chert.dev/blog/imessage-api-pricing)
+- [FaceTime AI: how to FaceTime an AI agent](https://chert.dev/blog/facetime-ai)
+
+## Start here
+
+- [Introduction](https://docs.chert.dev/introduction): Choose API, Salesforce, HubSpot, or Slack.
+- [Quickstart](https://docs.chert.dev/quickstart): Try a new project, choose an integration or test a Dedicated API send.
+- [Chert MCP server for Claude Code](https://docs.chert.dev/claude-code): Add the MCP server, sign in once, and let Claude Code read your project, lines, messages and calls.
+- [Usage examples](https://docs.chert.dev/api/usage-examples): Copy common API flows.
+
+## Dedicated Messaging API (tenant credentials)
+
+- [Overview](https://docs.chert.dev/api/overview): API model, stable capabilities, and caveats.
+- [Quickstart](https://docs.chert.dev/api/quickstart): First API send from the Chert console.
+- [Authentication](https://docs.chert.dev/api/authentication): Bearer and HMAC request signing.
+- [Switch from Linq or Sendblue](https://docs.chert.dev/api/switch-from-linq-or-sendblue): Keep a Linq Partner API v3 or Sendblue client and change only the base URL and the key. Dedicated with a linked iMessage account only. Lists the calls that work, webhook differences and what isn't supported.
+- [Sending](https://docs.chert.dev/api/sending): `POST /api/v1/send` for simple 1:1 text sends.
+- [Numbers not on iMessage](https://docs.chert.dev/api/not-on-imessage): `GET /api/v1/recipients/not-on-imessage` lists the numbers Apple reports cannot receive iMessage (sends that failed with `4004`).
+- [Check an address](https://docs.chert.dev/api/address-lookup): `GET` and `POST /api/v1/addresses/lookup` answer `imessage: yes | no | unknown` from the last answer Apple gave the line. RCS cannot be known before a send.
+- [Opt-outs](https://docs.chert.dev/api/opt-outs): **Not available yet: not turned on for any account or line today.** When opt-out handling is on, a send to a person who wrote STOP is refused with `4006` until the person writes START. `override_opt_out: true` sends one last confirmation.
+- [Block list](https://docs.chert.dev/api/blocks): `GET`, `POST /api/v1/blocks` and `DELETE /api/v1/blocks/{address}`. What a blocked person writes does not reach your webhook, and a send to them is refused with `4007`.
+- [Polls](https://docs.chert.dev/api/polls): `POST /api/v1/polls` sends a poll on a line whose `capabilities` list `polls`. Read the votes with `GET /api/v1/polls/{id}` or the events `poll.voted` and `poll.option_added`. You can also vote, add an option and close the poll.
+- [Text formatting](https://docs.chert.dev/api/text-formatting): Bold, italic, underline and strikethrough on most Dedicated lines, with UTF-16 ranges.
+- [Mentions and animated text](https://docs.chert.dev/api/mentions-and-animated-text): Dedicated, on most lines. Name a person in a group and animate words, on a line whose `capabilities` lists `mentions` or `text_animations`; both also come in received text parts.
+- [Edit a message](https://docs.chert.dev/api/messages/edit): Change a sent text on most Dedicated lines. Needs an `idempotency_key` and answers `202 edit_requested`.
+- [Unsend a message](https://docs.chert.dev/api/messages/unsend): Dedicated, on most lines. `POST /api/v1/messages/{id}/unsend` within two minutes of the send, one plain text message in a one-to-one chat, only on lines whose `capabilities` lists `unsend`. `200 unsent` is confirmed on the line, `202 unsend_requested` is not; the same request is safe to repeat.
+- [Voice notes](https://docs.chert.dev/api/voice-notes): Send native voice notes and retrieve inbound Apple voice memos through attachment content.
+- [Send a location](https://docs.chert.dev/api/locations): `POST /api/v1/locations` for one-time location pins on enabled sender lines.
+- [Share the line's live location](https://docs.chert.dev/api/location-shares): **Not available yet: not turned on for any account or line today.** `POST` and `DELETE /api/v1/location-shares`; the line shares its own device's live location with a person, only on lines where it is enabled.
+- [Ask a person for their location](https://docs.chert.dev/api/location-requests): **Not available yet: not turned on for any account or line today.** `POST /api/v1/location-requests` and `GET /api/v1/location-requests/{id}`; the answer arrives as `location.updated`, only on lines whose capabilities list `request_location`.
+- [Create a chat](https://docs.chert.dev/api/chats/create): `POST /api/v1/chats`.
+- [Create a group](https://docs.chert.dev/api/group-chats/create): `POST /api/v1/chats` with 2-31 recipients in `to`.
+- [Change a group](https://docs.chert.dev/api/group-chats/changes): **Not available yet: not turned on for any account or line today.** Rename, icon, add, remove and leave work on your own line that lists `group_changes` in `capabilities`; send an `Idempotency-Key`; `202` means accepted and not yet shown, `4103` means unknown.
+- [Send a message](https://docs.chert.dev/api/chats/send-message): `POST /api/v1/chats/{id}/messages`.
+- [Send an app card](https://docs.chert.dev/api/chats/app-cards): **Not available yet: not turned on for any account or line today.** A card of your own iMessage app, and its updates.
+- [List messages](https://docs.chert.dev/api/chats/list-messages): `GET /api/v1/chats/{id}/messages`.
+- [Backgrounds](https://docs.chert.dev/api/chats/background) Set, check, and clear backgrounds in existing one-to-one iMessage chats on enabled lines. Group backgrounds are not available yet.
+- [Mark read](https://docs.chert.dev/api/chats/mark-read): `POST /api/v1/chats/{id}/mark-read` with no request body.
+- [Typing indicator](https://docs.chert.dev/api/chats/typing): `POST /api/v1/chats/{id}/typing`, one-to-one chats only.
+- [Attachments](https://docs.chert.dev/api/attachments): Upload, then send a `media` part.
+- [Phone numbers](https://docs.chert.dev/api/phone-numbers): Sender numbers available to your tenant. `GET /api/v1/phone-numbers/{id}` gives the health, the counts and the limits of one line.
+- [Webhook subscriptions](https://docs.chert.dev/api/webhook-subscriptions): Create, list, update, and delete webhook endpoints.
+- [Receiving replies](https://docs.chert.dev/api/receiving-replies): `message.received`, signatures, retries, SSE.
+- [Events](https://docs.chert.dev/api/events): Polling, streaming, replay, and dev inbox.
+- [React to a message](https://docs.chert.dev/api/messages/react) covers standard tapbacks, taking them back, and reactions with any emoji on most Dedicated lines. Free and Shared use the page on typing and reactions. Stickers are not available yet.
+- [Typing and reactions on Free and Shared](https://docs.chert.dev/facetime/shared-messaging-actions): show typing, add or remove the six standard reactions, and read reactions from people, with a project key.
+- [Errors](https://docs.chert.dev/api/errors): Error code reference.
+
+## FaceTime
+
+- [Introduction](https://docs.chert.dev/facetime/introduction): Connect your agent to FaceTime.
+- [LiveKit](https://docs.chert.dev/facetime/livekit): LiveKit is included on the free trial, Shared and Dedicated. Leave the LiveKit values empty, or send `"livekit": "chert"` on `POST /api/v1/calls` or in the webhook answer; `POST /api/v1/calls/{call_id}/room` returns the room and your agent's token. A worker that registers with a LiveKit API key needs its own LiveKit project.
+- [Quickstart](https://docs.chert.dev/facetime/quickstart): Receive an inbound call or place an outbound audio or video call on an enabled line.
+- [Bring Your Own Room](https://docs.chert.dev/facetime/bring-your-own-room): Optional. Use your own LiveKit project: room credentials, tracks, and inbound acceptance.
+- [Outbound](https://docs.chert.dev/facetime/outbound): Project authentication, explicit line selection, audio/video creation, answer-gated greeting, and cleanup.
+- [Calls API](https://docs.chert.dev/facetime/calls-api): Create, observe, and end calls.
+- [Authentication](https://docs.chert.dev/facetime/authentication): Project API keys, scopes and the project header.
+- [Webhooks](https://docs.chert.dev/facetime/webhooks): Call events, signatures and retries.
+- [Errors](https://docs.chert.dev/facetime/errors): Error codes and failed calls.
+- [CLI audio, video and caller vision](https://docs.chert.dev/facetime-cli/video): Video starter, caller camera and agent video.
+- [OpenAPI quickstart](https://chert.dev/facetime-calls.openapi.json): Machine-readable specification to create a single-recipient outbound FaceTime call and read its status and events.
+
+- [Feature availability](https://docs.chert.dev/facetime/capabilities): Existing capabilities and per-line access, including experimental media interfaces.
+- [Group texting on Free and Shared lines](https://docs.chert.dev/facetime/group-texting) explains project-key group creation, follow-ups, reply history, per-recipient eligibility and uncertain-send handling on enabled shared lines.
+- [Group calls and links](https://docs.chert.dev/facetime/group-calls): Group calling, generally available on Free, Shared, and Dedicated lines, recipient policies, mixed audio, and separately enabled FaceTime-link joins.
+- [Audio and video](https://docs.chert.dev/facetime/audio-video): Agent video and caller capture have separate requirements.
+- [Dashboard](https://docs.chert.dev/facetime/dashboard): Browser sign-in, phone verification, line identities, billing, and developer keys.
+- [Limits and readiness](https://docs.chert.dev/facetime/limits): Shared allocation waitlists, busy-call queues, and media readiness.
+
+## FaceTime CLI (npm beta)
+
+- [Personal-agent operations](https://docs.chert.dev/facetime-cli/personal-agent): CLI beta.22 and SDK 0.4.0: distinct shell/library capabilities, outbound calls, message events, and recovery.
+- [Overview](https://docs.chert.dev/facetime-cli/overview): How your agent, rooms, and Chert lines fit together.
+- [Build your first agent](https://docs.chert.dev/facetime-cli/build-agent): Run the JavaScript or Python voice starter with Chert's LiveKit (no account) or your own, including a two-process server example.
+- [Connect and test](https://docs.chert.dev/facetime-cli/quickstart): CLI sign-in, starter setup, readiness checks, and the foreground incoming-call connector; see Personal-agent operations for current capability limits.
+- [Projects and lines](https://docs.chert.dev/facetime-cli/connect): Organizer provisioning versus student setup; access, routing and handoffs.
+- [Hackathon organizer guide](https://docs.chert.dev/facetime-cli/workshop): Team accounts, line capacity, costs, and rehearsal checklist.
+- [CLI commands](https://docs.chert.dev/facetime-cli/commands): Login, onboarding, starter creation, doctor, dev, guide, and command-specific help.
+- [Custom BYOR callbacks](https://docs.chert.dev/facetime-cli/byor): Advanced application-owned session integration and recovery contract.
+- [Custom create-room adapter](https://docs.chert.dev/facetime-cli/create-room): Advanced qualified room/dispatch adapter for your own LiveKit project.
+- [Manual connector enrollment](https://docs.chert.dev/facetime-cli/manual-enrollment): Advanced standby enrollment and explicit activation.
+- [Advanced connector commands](https://docs.chert.dev/facetime-cli/advanced-commands): Low-level diagnostics and recovery.
+
+## Integrations
+
+- [Salesforce](https://docs.chert.dev/salesforce/overview): Managed 2GP package for Lead, Contact, and Account records.
+- [HubSpot](https://docs.chert.dev/hubspot/overview): OAuth app for contact sidebar sends, workflow actions, and contact-created automation.
+- [Slack](https://docs.chert.dev/slack/overview): Reply triage and channel operations.
+
+## Stable public API caveats
+
+- Text message parts use `value`, not `text`.
+- Follow-up chat sends use `{ "message": { "parts": [...] } }`.
+- Use `/api/v1/chats/{id}/messages` when `{id}` is a chat id; use `/api/v1/messages/{id}/react` when `{id}` is a message id.
+- Rich-link preview parts use a single public shape: `{ "type": "rich_link", "url": "https://..." }`. Optional fields are `title`, `summary`, `image_url`, and `icon_url`.
+- `POST /api/v1/locations` sends a one-time pin on enabled sender lines; it is not Find My or ongoing Live Location sharing. `POST /api/v1/location-shares` shares the line device's own live location, only on lines where it is enabled; the caller cannot set that location.
+- Native voice notes use `POST /api/v1/voice-notes`, then `POST /api/v1/send` with `voice_note` and the same `phone_line_id`; they are not generic attachments. Callers may submit ordinary uncompressed WAV, which Chert converts server-side to a validated mono Opus-in-CAF voice asset.
+- Inbound Apple voice memos arrive in `message.received` as attachment parts; fetch `GET /api/v1/attachments/{attachment_id}/content` with API authentication. Event MIME and filename metadata may be generic or absent, and no transcript is currently returned.
+- Group chats are created with a text-only first message through `POST /api/v1/chats`; send media and rich links afterward through `POST /api/v1/chats/{id}/messages`.
+- Use `parallel_attachments: true` on `POST /api/v1/chats/{id}/messages` for multiple uploaded image attachments in one grouped iMessage; this is documented under Attachments.
+- `message.received` is the recommended real-time reply event. `lead_reply` remains available for legacy summary notifications.
+- Webhook event types: `message.received`, `reaction.added`, `reaction.removed`, `message.sent` (reported sent, not a delivery receipt), `message.failed` (failure reported after acceptance, or `error_code` `4004` for a number not on iMessage), `line.resting` / `line.resumed` (a line rests from new conversations while Apple limits it, and resumes), `line.volume_high` (more than 25 new conversations on a line today), and legacy `lead_reply`. A subscription receives only the types it lists; omit `events` for all, except `message.edited`, `message.unsent`, `poll.voted`, `poll.option_added`, `message.read`, `typing.started`, `typing.stopped` and the group events (`group.participant_added`, `group.participant_removed`, `group.participant_left`, `group.name_changed`, `group.icon_changed`), which need a subscription that lists them.
+- `POST /api/v1/send` answers `4004` (HTTP 422, not retryable) when a first message fails because Apple reports the recipient is not on iMessage (or Apple said so in the last 24 hours, so nothing was sent). Follow-ups answer `4001` as before unless the line reports the chat was never delivered. `not_on_imessage: "fail" | "sms_fallback"` chooses what happens (default `fail`, or the account default); with `sms_fallback` a line that supports it sends SMS or RCS from its own number and the reply carries `channel: "sms" | "rcs"` (also on `message.sent` / `message.delivered` as `data.message.channel`). Every reply carries `recipient_imessage` (`yes`, `no`, `unknown`), for information only.
+- A first message that names a resting line answers `4005` `line_resting` (HTTP 409, not retryable) with `available_phone_line_ids` while another line can take it; with none, it is sent with `warnings: ["line_resting"]`. Follow-ups keep working.
+- Above 25 new conversations per line per Pacific day for your account, a first message still sends and carries `warnings: ["line_volume_high"]`; Chert does not cap sends.
+- Inbound images and files arrive as `media` parts in `message.received` payloads; fetch bytes with `GET /api/v1/attachments/{attachment_id}/content`.
+- Webhook subscription `events` filters are exact strings. Omit `events` or send `[]` for all events.
+- Verify webhook deliveries with the per-subscription secret over `"<ts>.<raw_body>"`; do not use the API signing secret.
+- Replay stored events with `POST /api/v1/events/{id}/replay`; add `?subscription_id=...` to target one subscription.
+
+## Line-enabled capability notes
+
+- Outbound FaceTime supports audio and video. Caller capture is independently enabled; video readiness does not guarantee caller-camera delivery.
+- FaceTime group calling is generally available on Free, Shared, and Dedicated lines; a group uses one line slot and one mixed audio track, without per-person tracks or speaker identities. Free/Shared require all recipients to be phone-verified and count each distinct recipient toward the contact limit. FaceTime-link joining is enabled separately.
+- Text formatting uses `text_decorations` on one text part in an eligible existing direct iMessage chat. It is a preview, not Markdown parsing.
+- Native edit and location-card paths require stable idempotency keys. An acknowledgement is not recipient confirmation; respect `retryable: false`.
+- Grouped-image preview lines accept 2 to 10 supported images up to 15 MiB each; general upload limits do not establish grouped-send eligibility.
+- Enabled lines can send and remove a custom Unicode emoji with POST `/api/v1/messages/{id}/react` and an `Idempotency-Key` header. Read its receipt with GET on the same route and the original key. HTTP 202 confirms acceptance only. Never change keys to retry an uncertain result.
+- Incoming custom emoji are preserved in `reaction.added` and `reaction.removed`. Preserve existing event selections when enabling both in a webhook subscription.
+- SDK 0.4.0 has call lifecycle and message-event library methods; the `chert-sdk` shell exposes a smaller command set.
+
+- Free and Shared group texting uses project API keys and `/api/v1/shared-groups` on the FaceTime API origin. It is line-enabled, supports text with variable recipient counts and charges one outbound message unit per recipient. Every trial recipient needs an individual inbound within 24 hours. A submitted receipt is not per-phone delivery confirmation.

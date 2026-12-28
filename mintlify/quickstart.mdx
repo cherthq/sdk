@@ -1,0 +1,62 @@
+---
+title: "Chert quickstart"
+sidebarTitle: "Quickstart"
+description: "Choose the shortest path to a working Chert integration."
+icon: bolt
+---
+
+[Choose a line and API](/choose-line) first. Already have a line? [Select your existing Shared project](/facetime-cli/existing-project).
+
+## Try a new project
+
+Use Node 24. For a first demo, run onboarding directly.
+
+```bash
+npm install -g @trychert/facetime@0.1.0-beta.22
+chert onboard --backend https://app.chert.dev
+```
+
+Open the printed address, sign up or sign in, and enter your phone number. Send the displayed six digits to the assigned number from that phone over iMessage. Answer the demo FaceTime call. If you're waiting for capacity, resume the same setup. Check the project with `chert whoami` before continuing. Use [Billing](https://app.chert.dev/billing) to review or upgrade your plan.
+
+Then [connect a voice agent](/facetime-cli/existing-project#start-a-voice-agent), [invite testers](/facetime/join-by-text) and [handle texts](/api/shared-messages).
+
+## Other integrations
+
+<Note>
+**A textable number, not a chat button.** Chert gives your agent a phone number that people text and FaceTime from their own Messages and FaceTime apps. Apple Messages for Business is a different product: a branded chat that a customer opens from Apple entry points, such as Maps or a button on your website, through an approved provider. It does not give your agent a phone number.
+</Note>
+
+Pick the path that matches where your users already work.
+
+| Goal | Start here | Time |
+|---|---|---|
+| Send from a Dedicated messaging account | [Messaging API quickstart](/api/quickstart) | 5 minutes |
+| Connect your agent to native FaceTime calls | [Build a FaceTime agent](/facetime/quickstart) | Requires a provisioned line and your agent. [LiveKit is included](/facetime/livekit). |
+| Let Claude Code read your Chert project | [Connect Claude Code](/claude-code) | 2 minutes |
+| Add Chert to Salesforce records | [Salesforce overview](/salesforce/overview) | 30 minutes |
+| Send from HubSpot contacts and workflows | [HubSpot overview](/hubspot/overview) | 15 minutes |
+| Triage replies in Slack | [Slack overview](/slack/overview) | 10 minutes |
+
+## Dedicated API check
+
+If you already have a signing secret, this is the shortest possible API check:
+
+```bash
+curl https://console.chert.dev/api/v1/send \
+  -H "Authorization: Bearer $CHERT_SIGNING_SECRET" \
+  -H "Content-Type: application/json" \
+  -d '{"phone":"+15555550100","body":"Hi Sam - testing Chert."}'
+```
+
+Use the full [Messaging API quickstart](/api/quickstart) when you need credentials, reply streaming, webhooks, or HMAC signing.
+
+## What to read next
+
+- [Usage examples](/api/usage-examples) — send, follow up, attach media, stream replies.
+- [Authentication](/api/authentication) — bearer auth for scripts, HMAC for production.
+- [Receiving replies](/api/receiving-replies) — webhooks, retries, and event signatures.
+
+## See also
+
+- [Introduction](/introduction)
+- [Messaging API overview](/api/overview)

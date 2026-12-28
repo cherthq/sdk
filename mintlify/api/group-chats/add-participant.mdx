@@ -1,0 +1,145 @@
+---
+title: "Add a participant to an iMessage group"
+sidebarTitle: "Add a participant"
+description: "POST /api/v1/chats/:id/participants — add a phone number or email to a group chat."
+icon: "user-plus"
+---
+
+import NotAvailableYet from '/snippets/not-available-yet.mdx';
+
+<NotAvailableYet />
+
+<Note>
+**Auth.** HMAC v1 or bearer token — see [Authentication](/api/authentication).
+**Status.** Not available yet · **Idempotent:** Effectively yes. Adding the same address twice changes nothing.
+</Note>
+
+<Note>
+**Support depends on the phone line.** A line that can do this has `group_changes` in the `capabilities` of [your phone numbers](/api/phone-numbers). Another line returns `4099` or `4001`, a Shared line returns `2005`, and the group does not change. See [Lines, results and events](/api/group-chats/changes).
+</Note>
+
+Adds a phone number or email handle to an existing iMessage group chat. The line pinned to this chat handles the operation. Direct messages return `1006`.
+
+## Request
+
+`POST /api/v1/chats/{id}/participants`
+
+<RequestExample>
+
+```bash cURL
+curl -X POST https://console.chert.dev/api/v1/chats/ch_01H.../participants \
+  -H "x-chert-tenant: $TENANT" \
+  -H "x-chert-signature: v1,$TS,$SIG" \
+  -H "content-type: application/json" \
+  -d '{"address": "+14155551234"}'
+```
+
+```js Node.js
+const ts = Math.floor(Date.now() / 1000)
+const body = JSON.stringify({ address: "+14155551234" })
+const sig = crypto.createHmac("sha256", SIGNING_SECRET).update(`${ts}.${body}`).digest("hex")
+const res = await fetch(
+  `https://console.chert.dev/api/v1/chats/${chatId}/participants`,
+  {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      "x-chert-tenant": TENANT_SLUG,
+      "x-chert-signature": `v1,${ts},${sig}`,
+    },
+    body,
+  },
+)
+```
+
+```python Python
+import hmac, hashlib, json, time, requests
+ts = int(time.time())
+body = json.dumps({"address": "+14155551234"})
+sig = hmac.new(SIGNING_SECRET.encode(), f"{ts}.{body}".encode(), hashlib.sha256).hexdigest()
+r = requests.post(
+    f"https://console.chert.dev/api/v1/chats/{chat_id}/participants",
+    headers={
+        "Content-Type": "application/json",
+        "x-chert-tenant": TENANT_SLUG,
+        "x-chert-signature": f"v1,{ts},{sig}",
+    },
+    data=body,
+)
+```
+
+</RequestExample>
+
+## Response
+
+<ResponseExample>
+
+```json 200 OK
+{
+  "chat_id": "ch_01H...",
+  "added": "+14155551234",
+  "participants": ["+14155550100", "+14155550200", "+14155551234"]
+}
+```
+
+</ResponseExample>
+
+### Path parameters
+
+<ParamField path="id" type="string" required>
+Chat identifier (`ch_…`).
+</ParamField>
+
+<ParamField header="Idempotency-Key" type="string">
+A key of your own for this change, 1 to 128 printable ASCII characters. The same request with the same key never changes the group twice. See [Try again safely](/api/group-chats/changes#try-again-safely).
+</ParamField>
+
+### Body
+
+<ParamField body="address" type="string" required>
+E.164 phone number or email address to add to the group. `handle` is accepted as an alias.
+</ParamField>
+
+A line can also answer `202` with `{ "chat_id": "...", "status": "accepted" }`: Messages accepted the change and does not show it yet. See [What the answer means](/api/group-chats/changes#what-the-answer-means).
+
+### Response fields
+
+<ResponseField name="chat_id" type="string">
+The chat the participant was added to.
+</ResponseField>
+
+<ResponseField name="added" type="string">
+The address that was added (echoed back, normalized).
+</ResponseField>
+
+<ResponseField name="participants" type="string[]">
+Full participant roster after the add.
+</ResponseField>
+
+## Errors
+
+| Code | HTTP | When |
+|---|---|---|
+| `1001` | 400 | `address` missing. |
+| `1002` | 422 | The address cannot be added to an iMessage group. |
+| `1003` | 400 | `address` is not a phone number or an email address. |
+| `1006` | 400 | Chat is a direct message — participants endpoint only applies to groups. |
+| `1012` | 409 | The group or the line does not permit the change now, or the `Idempotency-Key` was used for another change. |
+| `2002` | 404 | Chat not found. |
+| `2005` | 403 | The phone line is a Shared line, or another account uses the group. |
+| `3002` | 503 | The phone line is not ready. Nothing changed. Try again. |
+| `4001` | 502 | The change failed. |
+| `4006` | 403 | This person wrote STOP to you. |
+| `4099` | 501 | The phone line cannot change groups. |
+| `4099` | 422 | Group is missing its chat key or has no pinned line. |
+| `4103` | 502 | The result is not known. Ask again with the same `Idempotency-Key`. |
+
+See the full [error code reference](/api/errors).
+
+## See also
+
+- [Lines, results and events](/api/group-chats/changes)
+- [Remove a participant](/api/group-chats/remove-participant)
+- [Rename a group](/api/group-chats/rename)
+- [Leave a group](/api/group-chats/leave)
+- [Create a group](/api/group-chats/create)

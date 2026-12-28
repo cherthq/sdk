@@ -1,0 +1,113 @@
+---
+title: "Change an iMessage group safely"
+sidebarTitle: "Lines, results and events"
+description: "Which phone lines can change a group, what each answer means, how to try again, and the events that tell you about a change."
+icon: "users-gear"
+---
+
+import NotAvailableYet from '/snippets/not-available-yet.mdx';
+
+<NotAvailableYet />
+
+This page applies to [rename a group or set its icon](/api/group-chats/rename), [add a participant](/api/group-chats/add-participant), [remove a participant](/api/group-chats/remove-participant) and [leave a group](/api/group-chats/leave).
+
+## Which lines can change a group
+
+[List your phone numbers](/api/phone-numbers). A line that can change a group has `group_changes` in `capabilities`.
+
+- The line must be your own. A Shared line cannot change a group and answers `2005`, because other customers use the same line.
+- The group must be an iMessage group that the line is in.
+- A line without `group_changes` answers `4099` or `4001`, and the group stays as it is.
+
+Apple keeps a minimum size. After you remove a person, at least 2 other people must stay in the group. To leave, at least 3 other people must stay. If fewer people would stay, the call answers `1002` before anything changes.
+
+## What the answer means
+
+| Answer | Meaning |
+|---|---|
+| `200` | Messages on your line recorded the change. |
+| `202` with `"status": "accepted"` | Messages on your line accepted the change, but does not show it yet. Wait for the [event](#events), or send the same request again with the same `Idempotency-Key`. |
+| `4001` with HTTP `502` | The change failed. Use a new `Idempotency-Key` to try again. |
+| `4103` with HTTP `502` | The result is not known. The change may be in the group. See [Try again safely](#try-again-safely). |
+| Any other error | Nothing changed, unless the message says that one part did. |
+
+A `200` does not say that each phone in the group shows the change. A phone shows it when it is online.
+
+## Try again safely
+
+Send an `Idempotency-Key` header with each change: 1 to 128 printable ASCII characters, new for each change.
+
+- The same request with the same key never changes the group twice. It gives you the result of the first request.
+- The same key with another name, person or image answers `1012`.
+- Without a key, each request is a new change.
+
+```bash cURL
+curl -X POST https://console.chert.dev/api/v1/chats/17f6e9ed-.../participants \
+  -H "x-chert-tenant: $TENANT" \
+  -H "x-chert-signature: v1,$TS,$SIG" \
+  -H "content-type: application/json" \
+  -H "Idempotency-Key: add-sam-2026-12-24" \
+  -d '{"address": "+14155551234"}'
+```
+
+```json 202 Accepted
+{
+  "chat_id": "17f6e9ed-...",
+  "status": "accepted"
+}
+```
+
+## Events
+
+Your line can tell you when a group changes, also when a person in the group did it. Name the events in the `events` list of a [webhook subscription](/api/webhook-subscriptions). Chert does not send or store them for a subscription that does not name them, so an empty list does not get them. Support depends on the phone line.
+
+| Event | When |
+|---|---|
+| `group.participant_added` | A person was added. |
+| `group.participant_removed` | A person was removed. |
+| `group.participant_left` | A person left. |
+| `group.name_changed` | The name changed or was removed. |
+| `group.icon_changed` | The icon changed or was removed. |
+
+```json group.participant_added
+{
+  "api_version": "v1",
+  "webhook_version": "2026-05-04",
+  "event_type": "group.participant_added",
+  "event_id": "chert:change:2f7d1c9a0b3e4f5a6c7d8e9f",
+  "created_at": "2026-12-24T10:05:03.000Z",
+  "trace_id": "...",
+  "partner_id": "<your-tenant-slug>",
+  "data": {
+    "chat": {
+      "id": "17f6e9ed-...",
+      "is_group": true,
+      "display_name": "Launch crew",
+      "handles": [
+        { "handle": "+14155550100", "service": "imessage", "is_me": true },
+        { "handle": "+14155550123", "service": "imessage", "is_me": false },
+        { "handle": "+14155551234", "service": "imessage", "is_me": false }
+      ],
+      "owner_handle": { "handle": "+14155550100", "service": "imessage", "is_me": true }
+    },
+    "sender_handle": { "handle": "+14155550123", "service": "imessage", "is_me": false },
+    "group_change": {
+      "type": "participant_added",
+      "participant_handle": { "handle": "+14155551234", "service": "imessage", "is_me": false },
+      "changed_at": "2026-12-24T10:05:00.000Z"
+    }
+  }
+}
+```
+
+- `sender_handle` is who made the change. `is_me` is `true` when your line made it, also when you used the API. It is `null` when the line cannot tell.
+- `group_change.participant_handle` is the person who was added, was removed or left. It is `null` when the line cannot tell. When `is_me` is `true`, the person is your line: after `participant_removed` or `participant_left`, it no longer gets messages of this group.
+- `group.name_changed` has `group_change.display_name` instead. It is `null` when the group has no name now.
+- `group.icon_changed` has `group_change.icon` instead: `"set"` or `"removed"`. The image is not in the event.
+- `data.chat` shows the group after the change.
+- A webhook can arrive more than once. Use `event_id` to ignore a repeat.
+
+## See also
+
+- [Webhook subscriptions](/api/webhook-subscriptions)
+- [Error codes](/api/errors)

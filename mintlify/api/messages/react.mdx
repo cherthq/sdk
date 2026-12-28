@@ -1,0 +1,354 @@
+---
+title: "React to an iMessage"
+sidebarTitle: "React to a message"
+description: "Send standard tapbacks and custom emoji reactions from a Dedicated line."
+icon: "heart"
+---
+
+import NotAvailableYet from '/snippets/not-available-yet.mdx';
+
+Attach a reaction to an existing message from its original sender line. Use a
+standard tapback such as `love`, or send a custom emoji such as 🔥 or 👍🏽.
+Authenticate with a bearer token or HMAC as described in
+[Authentication](/api/authentication).
+
+<Note>
+**This page is for Dedicated.** On Free and Shared, use [Typing and reactions](/facetime/shared-messaging-actions).
+</Note>
+
+<Note>
+Custom emoji reactions work on most lines. On a line without
+them, the call returns `4099` and nothing is sent. They support an unambiguous text part
+in an existing one-to-one iMessage chat with a phone recipient. Use part `0`.
+They don't work in groups, by SMS, with email recipients, or on replies and
+media-only messages.
+</Note>
+
+## Choose a message
+
+Use the Chert `message_id` returned by [sending a message](/api/sending), or
+`message.id` from [sending to a chat](/api/chats/send-message). The message must
+have a confirmed identifier before you can react to it.
+
+For an inbound message, use its recorded message `id` from
+[chat history](/api/chats/list-messages) or a `message.received` webhook. Chert must
+be able to resolve that message in your tenant's conversation history. A
+`chat_id` or a reaction `operation_id` cannot replace the target message ID.
+
+## Send a custom emoji
+
+`POST /api/v1/messages/{id}/react`
+
+Send one Unicode emoji sequence in `reaction.emoji`. Skin tones, flags, and joined
+emoji sequences are supported within Unicode Emoji 16.0. No custom emoji list or
+registration is needed. Multiple separate emojis, text, uploaded images, and
+named emoji aliases are not accepted. Preserve the exact sequence, including
+variation selectors. Rendering depends on the recipient's software.
+
+Save this body as `reaction.json`.
+
+```json
+{
+  "reaction": {
+    "kind": "emoji",
+    "emoji": "🔥"
+  },
+  "action": "add",
+  "part_index": 0
+}
+```
+
+<RequestExample>
+
+```bash cURL
+curl -X POST "https://console.chert.dev/api/v1/messages/$MESSAGE_ID/react" \
+  -H "Authorization: Bearer $CHERT_SIGNING_SECRET" \
+  -H "x-chert-tenant: $TENANT" \
+  -H "Content-Type: application/json" \
+  -H "Idempotency-Key: reaction-fire-add-001" \
+  --data-binary @reaction.json
+```
+
+```js Node.js
+import { readFile } from "node:fs/promises"
+
+const response = await fetch(
+  `https://console.chert.dev/api/v1/messages/${process.env.MESSAGE_ID}/react`,
+  {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${process.env.CHERT_SIGNING_SECRET}`,
+      "x-chert-tenant": process.env.TENANT,
+      "Content-Type": "application/json",
+      "Idempotency-Key": "reaction-fire-add-001"
+    },
+    body: await readFile("reaction.json", "utf8")
+  }
+)
+console.log(response.status, await response.json())
+```
+
+```python Python
+import os
+from pathlib import Path
+import requests
+
+response = requests.post(
+    f"https://console.chert.dev/api/v1/messages/{os.environ['MESSAGE_ID']}/react",
+    headers={
+        "Authorization": f"Bearer {os.environ['CHERT_SIGNING_SECRET']}",
+        "x-chert-tenant": os.environ["TENANT"],
+        "Content-Type": "application/json",
+        "Idempotency-Key": "reaction-fire-add-001",
+    },
+    data=Path("reaction.json").read_bytes(),
+    timeout=30,
+)
+print(response.status_code, response.json())
+```
+
+</RequestExample>
+
+### Request fields
+
+<ParamField path="id" type="string" required>
+The target message ID in your tenant.
+</ParamField>
+
+<ParamField header="Idempotency-Key" type="string" required>
+Required for custom emoji requests. Use 1 to 128 printable ASCII characters
+without spaces. Keep the same key for the exact message, emoji, action, and part.
+Reusing a key for a different request returns HTTP `409`.
+</ParamField>
+
+<ParamField body="reaction" type="object" required>
+Set `kind` to `emoji` and `emoji` to one supported Unicode emoji sequence. The
+object accepts only these two fields.
+</ParamField>
+
+<ParamField body="action" type="string" default="add">
+Use `add` to apply the emoji or `remove` to remove it.
+</ParamField>
+
+<ParamField body="part_index" type="integer" default="0">
+The target text part. This rollout supports part `0` only.
+</ParamField>
+
+### Response
+
+HTTP `202` confirms that the reaction operation was accepted. It does not confirm
+that the recipient received or displayed it.
+
+<ResponseExample>
+
+```json 202 Accepted
+{
+  "message_id": "YOUR_MESSAGE_ID",
+  "operation_id": "0123456789abcdef0123456789abcdef",
+  "status": "accepted",
+  "reaction": {
+    "kind": "emoji",
+    "emoji": "🔥"
+  },
+  "action": "add",
+  "part_index": 0,
+  "replayed": false,
+  "recipient_confirmed": false,
+  "retryable": false
+}
+```
+
+</ResponseExample>
+
+| Field | Meaning |
+| --- | --- |
+| `message_id` | The original message receiving the reaction |
+| `operation_id` | Identifier for this custom reaction operation |
+| `status` | `accepted` on success |
+| `reaction` | The exact requested custom emoji |
+| `action` | `add` or `remove` |
+| `part_index` | The requested text part |
+| `replayed` | Whether the response reports an existing operation |
+| `recipient_confirmed` | Always `false` in the API receipt |
+| `retryable` | Always `false` for custom reaction receipts |
+
+## Remove a custom emoji
+
+Use the same message ID, emoji, and part with `action` set to `remove`. A removal
+is a separate operation and needs its own key, such as `reaction-fire-remove-001`.
+Send the following body with the same POST route and authentication.
+
+```json
+{
+  "reaction": {
+    "kind": "emoji",
+    "emoji": "🔥"
+  },
+  "action": "remove",
+  "part_index": 0
+}
+```
+
+The removal response uses the same `202` receipt with `action` set to `remove`.
+It does not confirm that the recipient's reaction disappeared.
+
+## Check a custom reaction
+
+`GET /api/v1/messages/{id}/react`
+
+Use the original message ID and `Idempotency-Key`. This lookup reads the custom
+operation without sending a reaction. It returns the same accepted receipt when
+acceptance is confirmed, with `replayed` set to `true`.
+
+```bash
+curl "https://console.chert.dev/api/v1/messages/$MESSAGE_ID/react" \
+  -H "Authorization: Bearer $CHERT_SIGNING_SECRET" \
+  -H "x-chert-tenant: $TENANT" \
+  -H "Idempotency-Key: reaction-fire-add-001"
+```
+
+<Warning>
+After a timeout or HTTP `502` with code `4103`, the outcome may be unconfirmed.
+Keep the original key and use this GET route. Do not submit the reaction with a
+new key. A repeated POST for an uncertain operation does not send again.
+</Warning>
+
+An unconfirmed response includes `X-Chert-Operation-ID` when an operation
+identifier is available. GET returns HTTP `502` while the outcome remains
+unconfirmed, or HTTP `404` when no receipt is found. A missing receipt or missing
+delivery confirmation is not permission to resend. If the outcome stays
+unconfirmed, look at the message in the conversation.
+
+This lookup reports custom operations only. It does not list every reaction
+currently visible on a message. Use
+[incoming reaction events](/api/receiving-replies#reactions-tapbacks) to track
+reactions from your contacts.
+
+## Send a standard tapback
+
+The same POST route continues to accept the six standard string values. They work in one-to-one chats. In a group chat, the call answers `501` with code `4099`.
+
+| Value | Tapback |
+| --- | --- |
+| `love` | Heart |
+| `like` | Thumbs up |
+| `dislike` | Thumbs down |
+| `laugh` | Laughter |
+| `emphasize` | Exclamation |
+| `question` | Question mark |
+
+```bash
+curl -X POST "https://console.chert.dev/api/v1/messages/$MESSAGE_ID/react" \
+  -H "Authorization: Bearer $CHERT_SIGNING_SECRET" \
+  -H "x-chert-tenant: $TENANT" \
+  -H "Content-Type: application/json" \
+  -d '{"reaction":"love"}'
+```
+
+```json 200 OK
+{
+  "status": "sent",
+  "message_id": "YOUR_MESSAGE_ID",
+  "reaction": "love"
+}
+```
+
+Standard string requests retain their existing behavior. Each call can send a
+fresh tapback. Adding an idempotency header does not give them custom-operation
+replay protection. The GET receipt workflow above applies to custom emoji requests.
+
+## Remove a standard tapback
+
+**Dedicated, on most lines.** Send the same `reaction` with `action` set to `remove`. Without `action`, the call
+adds the tapback.
+
+```bash
+curl -X POST "https://console.chert.dev/api/v1/messages/$MESSAGE_ID/react" \
+  -H "Authorization: Bearer $CHERT_SIGNING_SECRET" \
+  -H "x-chert-tenant: $TENANT" \
+  -H "Content-Type: application/json" \
+  -d '{"reaction":"love","action":"remove"}'
+```
+
+```json 200 OK
+{
+  "status": "removed",
+  "message_id": "YOUR_MESSAGE_ID",
+  "reaction": "love"
+}
+```
+
+Support depends on the phone line. On a line without it, the call returns `422`
+with code `4099`, and in a group chat `501` with code `4099`. The tapback stays. `capabilities` in
+[List phone numbers](/api/phone-numbers) names `remove_reactions` when a line supports it.
+
+## React with a sticker
+
+<NotAvailableYet />
+
+Put a picture on a message as an iMessage sticker. `Idempotency-Key` is required.
+
+```bash
+curl -X POST "https://console.chert.dev/api/v1/messages/$MESSAGE_ID/react" \
+  -H "Authorization: Bearer $CHERT_SIGNING_SECRET" \
+  -H "x-chert-tenant: $TENANT" \
+  -H "Content-Type: application/json" \
+  -H "Idempotency-Key: sticker-42" \
+  -d '{"reaction":{"kind":"sticker","attachment_id":"YOUR_ATTACHMENT_ID"},"action":"add"}'
+```
+
+```json 202 Accepted
+{
+  "message_id": "YOUR_MESSAGE_ID",
+  "status": "accepted",
+  "reaction": { "kind": "sticker" },
+  "action": "add",
+  "part_index": 0,
+  "reaction_message_id": "5B0A9C1E-7D42-4F3B-9A60-2C8E1D7F4B95",
+  "confirmed": true,
+  "replayed": false,
+  "retryable": false
+}
+```
+
+- Send `attachment_id` or `url`, not both. The file is a PNG, GIF or JPEG of at most 500 KB with
+  sides of 100 to 618 pixels.
+- The message is a text message in a one-to-one iMessage chat, from the person or from you.
+- `accepted` means that the line took the sticker. `confirmed` is `true` when the line also found
+  it in its own chat history. Neither says that the person saw it.
+- To take the sticker back, send `"action": "remove"` with `{"kind":"sticker"}` and a new key.
+- The same key with the same request gives the first result and never sends again. With code `4103`
+  the result is not known; ask again with the same key.
+- You cannot choose the place, the size or the angle of the sticker.
+
+On a line without stickers the call returns `501` with code `4099` and nothing is sent.
+`capabilities` in [List phone numbers](/api/phone-numbers) names `stickers` when a line supports
+them.
+
+## Errors
+
+| Code | HTTP | When |
+| --- | --- | --- |
+| `1002` | 400 | Invalid emoji, sticker, fields, action, part, or custom idempotency key |
+| `1004` | 400 | Invalid JSON body |
+| `1002` | 403 | The custom reaction project is unavailable |
+| `1002` | 404 | The custom target or operation cannot be found |
+| `2003` | 404 | The standard tapback target cannot be found |
+| `1002` | 409 | The custom key belongs to a different request |
+| `1002` | 422 | The custom target or sender is ambiguous |
+| `1012` | 409 | The sticker key belongs to a different request, or there is no sticker of yours to remove |
+| `5001`, `5002`, `5003` | 404, 413, 415 | The sticker file is missing, too large or of another type |
+| `4099` | 422 or 501 | The line or conversation does not support the requested reaction |
+| `3002` | 503 | Custom reaction prerequisites or receipts are unavailable |
+| `4103` | 502 | The custom operation failed or remains unconfirmed |
+| `4001` | 502 | A standard tapback failed downstream |
+
+Custom reaction errors carry `retryable` set to `false`. Read the existing
+operation before making another request. See the full [error reference](/api/errors).
+
+## See also
+
+- [Receive custom emoji reactions](/api/receiving-replies#custom-emoji-reactions)
+- [Webhook subscriptions](/api/webhook-subscriptions)
+- [Send a message](/api/chats/send-message)
+- [Edit a message](/api/messages/edit)

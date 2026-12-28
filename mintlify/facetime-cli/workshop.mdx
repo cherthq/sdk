@@ -1,0 +1,81 @@
+---
+title: "FaceTime hackathon organizer guide"
+sidebarTitle: "Hackathon organizer guide"
+description: "Give each team an agent project, Chert access, and a scheduled FaceTime line."
+---
+
+Students build **voice agents** on their own laptops. Each team creates its own model
+API account; you provide Chert project access and an already provisioned FaceTime
+line. [Chert includes LiveKit](/facetime/livekit), so teams need no LiveKit account. Use **inbound FaceTime Audio**
+as the voice-starter baseline. Teams can also use **FaceTime Video** through the
+same CLI without a webhook; use the [video guide](/facetime-cli/video) and confirm
+the intended line supports each required video direction.
+
+## Before the event
+
+| Organizer provides | Each team prepares |
+| --- | --- |
+| Chert account access with owner/admin role in a workshop project. | A funded model API account; the starter uses OpenAI Realtime. |
+| Exactly one eligible line in that Chert project and its FaceTime address. | The three LiveKit values left empty in `.env.local`. |
+| Reserved test slot and support contact. | macOS/Linux with Node 22.23.2 or 24.x, npm, and an editor. |
+| Confirmed routing and a physically tested line. | A unique dispatch name, for example `team-otter-agent`. |
+| Links to [Build your agent](/facetime-cli/build-agent) and [Connect and test](/facetime-cli/quickstart). | A FaceTime-capable device/account to call the assigned line. |
+
+Use dedicated workshop Chert projects: owner/admin is a privileged role, and
+the current CLI has no limited student role for claiming a line. Complete
+[project and line setup](/facetime-cli/connect) before students arrive.
+Do not hand out production API keys or ask students to reuse a hosted demo agent's name.
+
+## Plan capacity and handoffs
+
+**Plan for one connected CLI and one call at a time per ordinary line.** More agents
+do not create more FaceTime capacity. If there are more teams than
+lines, schedule testing slots while other teams build their agents locally.
+
+Give each team a private assignment card:
+
+- Chert account, project name and UUID.
+- Exact FaceTime address and time slot.
+- Agent dispatch name.
+- Who pays for model usage, the budget, and support contact.
+
+Keep secret values out of the assignment card and public guides. Teams store
+their own credentials privately in `.env.local`.
+
+At the end of a slot, the caller hangs up, the student waits for room cleanup,
+stops Chert and confirms line release, then stops the agent. The next team runs
+`chert doctor` before starting. Hold the handoff if cleanup or release failed;
+only the organizer should coordinate a takeover.
+
+## Rehearse the actual student experience
+
+Before opening a line to students, follow the public guide in a fresh folder:
+install CLI beta.22, build the starter, approve browser login, check credentials
+from the agent folder,
+and run both terminals. On **each intended line**, verify:
+
+1. A relevant two-way conversation using the student's model account.
+2. A follow-up and interruption.
+3. Caller hangup and room cleanup.
+4. A fresh second call and second cleanup.
+5. Ctrl+C and confirmed line release.
+
+Record the date, Node/CLI versions, line and outcomes. Doctor, a recent heartbeat,
+and automated tests do not establish a working FaceTime conversation.
+
+## Costs and scope
+
+LiveKit is included in the Chert plan. Model usage is not. The supplied starter waits
+for a participant before opening its model session, but modified agents may
+incur charges earlier. Set budget ownership and limits before the event. A team that
+uses its own LiveKit project pays LiveKit for it. There, waiting rooms and
+`doctor --agent` run real jobs.
+
+The public JavaScript starter has been checked for installation, syntax and SDK
+compatibility; its live two-call rehearsal is still required. A previous Muse
+demo does not qualify this starter or every workshop line. For video demos, also verify changing agent
+video and caller-camera input on each intended line. The video starter publishes
+a face; caller vision and custom avatars need their own agent integration. Do not add `--muse` to ordinary student agents.
+
+The CLI runs on student/operator computers. Line provisioning, infrastructure
+maintenance and media troubleshooting remain with the organizer and Chert.

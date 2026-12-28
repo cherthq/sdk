@@ -1,0 +1,118 @@
+---
+title: "Unsend an iMessage"
+sidebarTitle: "Unsend a message"
+description: "POST /api/v1/messages/:id/unsend: take back a text message within two minutes of sending it."
+icon: "rotate-left"
+---
+
+<Note>
+**Auth.** HMAC v1 or bearer token. See [Authentication](/api/authentication).
+**Availability.** Dedicated, on most lines. A line that has it lists `unsend` in its
+[`capabilities`](/api/phone-numbers). Other lines answer `4099`.
+</Note>
+
+Takes back a message that you sent from one of your lines. Apple allows this for
+**two minutes after the message was sent**. After that, the request fails and the
+message stays.
+
+## Messages that you can unsend
+
+- One plain text message that you sent through Chert, in a chat with one phone number.
+- Not a message in a group, a file, an inline reply, a message with an effect or more
+  than one part, a message to an email address, SMS or RCS.
+
+`{id}` is the `message_id` that the send returned, or the outbound message `id` from
+[List messages](/api/chats/list-messages).
+
+Wait until the message is delivered. If you ask in the first second after the send, the
+call can answer that this message cannot be unsent. Wait two seconds, then ask again.
+
+## Request
+
+`POST /api/v1/messages/{id}/unsend`
+
+The body is optional.
+
+<ParamField body="part_index" type="integer" default="0">
+The part to take back. Only `0` is accepted.
+</ParamField>
+
+<RequestExample>
+
+```bash cURL
+curl -X POST https://console.chert.dev/api/v1/messages/$MESSAGE_ID/unsend \
+  -H "Authorization: Bearer $CHERT_API_KEY" \
+  -H "content-type: application/json" \
+  -d '{}'
+```
+
+```js Node.js
+const res = await fetch(
+  `https://console.chert.dev/api/v1/messages/${messageId}/unsend`,
+  {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${process.env.CHERT_API_KEY}`,
+    },
+    body: "{}",
+  },
+)
+```
+
+</RequestExample>
+
+## Response
+
+<ResponseExample>
+
+```json 200 OK: the line took the message back
+{
+  "status": "unsent",
+  "message_id": "4b0c7a1e-...",
+  "part_index": 0,
+  "confirmed": true
+}
+```
+
+```json 202 Accepted: asked, not confirmed yet
+{
+  "status": "unsend_requested",
+  "message_id": "4b0c7a1e-...",
+  "part_index": 0,
+  "confirmed": false
+}
+```
+
+</ResponseExample>
+
+| Answer | What it means |
+|---|---|
+| `200` `unsent` | The line's own copy of the chat shows that the message was taken back. |
+| `202` `unsend_requested` | The line asked for it and has no proof yet. Send the same request again to read the result. |
+
+Neither answer reports what the person's phone shows. The person can have read the
+message before you took it back, and a phone with old software can keep showing it.
+
+The same request is safe to repeat. It never takes the message back a second time: it
+answers with the result of the first request.
+
+## Errors
+
+| Code | HTTP | When |
+|---|---|---|
+| `1002` | 400 | `part_index` is not a number. |
+| `1004` | 400 | The body is not valid JSON. |
+| `2003` | 404 | The message does not exist, or it is not yours. |
+| `1012` | 409 | The two minutes are over, the message was not sent, or the person can still see it. With `retryable: true`, the message is still on its way: try again in a moment. |
+| `1012` | 422 | This message cannot be unsent. See [the list above](#messages-that-you-can-unsend). |
+| `4099` | 501 | Unsend is not available on this phone line, or the chat is a group. |
+| `3002` | 503 | The phone line is not available now. |
+| `4103` | 502 | The result is not known. `retryable` is `false`. Look at the message before you do anything else. |
+
+See the full [error code reference](/api/errors).
+
+## See also
+
+- [Edit a message](/api/messages/edit)
+- [When a contact unsends a message](/api/receiving-replies#edited-and-unsent-messages)

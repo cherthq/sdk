@@ -1,0 +1,100 @@
+---
+title: "Share the line's live location"
+sidebarTitle: "Share live location"
+description: POST and DELETE /api/v1/location-shares - the line starts or stops sharing its own live location with a person in Messages.
+icon: location-crosshairs
+---
+
+import NotAvailableYet from '/snippets/not-available-yet.mdx';
+
+<NotAvailableYet />
+
+The sender line starts sharing its own live location with one person, as "Share My Location" does in Messages. The person sees the line on a map in the conversation and in Find My until the share ends.
+
+<Warning>
+Available only on lines where live location sharing is enabled. On every other line both routes return `4099`.
+</Warning>
+
+<Note>
+The location the person sees is the location of the line's own device: where the line's phone or computer physically is. You cannot set or move it through this API. To send a fixed place, use [Send a location](/api/locations).
+</Note>
+
+## Start sharing
+
+```bash
+curl -X POST https://console.chert.dev/api/v1/location-shares \
+  -H "Authorization: Bearer $CHERT_SIGNING_SECRET" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "to": "+14155551234",
+    "duration": "hour"
+  }'
+```
+
+An accepted request returns `202`:
+
+```json
+{
+  "status": "requested",
+  "phone_line_id": "8d6c2f0e-...",
+  "to": "+14155551234",
+  "duration": "hour",
+  "following": true,
+  "expires_at": 1797913600
+}
+```
+
+`202 requested` means the line asked Messages to start the share and read back an end time that matches `duration` (`expires_at`, unix seconds, `null` for `indefinite`). It does not prove that the person's device shows it yet. `following` is whether the line already sees the person as following it (`null` when unknown).
+
+The person must already have a conversation with you on this line. A line that already shares its location with the person refuses a new start; stop the share first.
+
+## Stop sharing
+
+```bash
+curl -X DELETE https://console.chert.dev/api/v1/location-shares \
+  -H "Authorization: Bearer $CHERT_SIGNING_SECRET" \
+  -H "Content-Type: application/json" \
+  -d '{ "to": "+14155551234" }'
+```
+
+An accepted request returns `202` with `"status": "stop_requested"`, `was_following` (before the stop) and `following` (after it; it can stay `true` for a short time). When the line is not sharing its location with the person, the answer is `409` with code `1012`, never a `2xx`. A stop that failed with `retryable: true` is safe to send again.
+
+## Fields
+
+| Field | Required | Notes |
+|---|---|---|
+| `to` | Yes | The person, as an E.164 phone number. The line must already have a one-to-one iMessage chat with this number. Email addresses and group chats are not supported. |
+| `duration` | Yes, to start | `hour`, `end_of_day` or `indefinite`. Not used to stop. |
+| `phone_line_id` | No | A line of your project. When omitted, your project's first active line is used. |
+
+## Durations
+
+| Value | The share ends |
+|---|---|
+| `hour` | One hour after it starts. |
+| `end_of_day` | At the end of the line's current day. |
+| `indefinite` | When you stop it, or when the person removes it. |
+
+A line accepts a duration only when it can confirm its meaning at that moment, and checks the end time after each start. When the end time does not match, the line stops the share at once and answers `422`. Near midnight, `hour` and `end_of_day` can be refused with `422`; try again later or choose another duration.
+
+## Errors
+
+| HTTP | Code | When |
+|---|---|---|
+| `400` | `1001` / `1002` / `1003` / `1004` | Missing or invalid `to`, `duration` or `phone_line_id`, or invalid JSON. |
+| `400` | `2006` | `phone_line_id` is not a line of your project. |
+| `404` | `2002` | You have no conversation with `to` on this line, or the line has no one-to-one iMessage chat with them. Message the person first. |
+| `409` | `1012` | The line already shares its location with the person (start), is not sharing it (stop), sharing is turned off for the line's account, or the line cannot share a live location right now. |
+| `422` | `4099` | The requested duration is not available on this line right now, or its end time did not match and the share was stopped. |
+| `501` | `4099` | Live location sharing is not enabled on the selected line. |
+| `502` | `4103` | Start only: the share may have started (`retryable: false`). Stop it or check the conversation before trying again. |
+| `502` / `503` | `3004` / `3002` | The line is busy or did not answer (`retryable: true`). |
+| `503` | `3003` | The line is not configured for this request (`retryable: false`). |
+
+See [Errors](/api/errors) for the envelope.
+
+## See also
+
+- [Ask a person for their location](/api/location-requests)
+- [Send a location](/api/locations)
+- [Errors](/api/errors)

@@ -1,0 +1,101 @@
+---
+title: "Opt-outs: STOP and START"
+sidebarTitle: "Opt-outs"
+description: What happens to a send after a person writes STOP.
+icon: hand
+---
+
+<Warning>
+**Not available yet.** Opt-out handling isn't on for any account today. STOP reaches you as a normal `message.received` event, and Chert doesn't block your next send. Until it's on, watch for STOP in your own code and stop texting that person. See [What works today](/api/what-works-today).
+</Warning>
+
+When opt-out handling is on for your account or phone line, a person who writes
+STOP gets no more messages from you until the person writes START.
+
+| Mode | What happens |
+|---|---|
+| Off (default) | STOP is a normal message. Nothing is stored or refused. |
+| Report | Chert records which sends would be refused. Every send goes out. |
+| Enforce | A send to a person who opted out is refused with [`4006`](/api/errors). |
+
+A phone line can have its own mode. It wins over the mode of the account.
+
+## The words
+
+The message must be only the word. Case, spaces, punctuation and emoji around it do not
+matter. An emoji alone does not count.
+
+| Result | Words |
+|---|---|
+| Opt out | `stop`, `stop all`, `unsubscribe`, `cancel`, `end`, `quit`, `revoke`, `opt out` |
+| Opt in again | `start`, `unstop` |
+
+"STOP" and "Stop." opt out. "Please stop by at five" does not. You still get the
+[`message.received`](/api/receiving-replies) event for these messages.
+
+An opt-out belongs to your account and the person. It covers all your phone
+lines and does not change what other accounts can send. In a group, only the
+person who wrote the word opts out, and a send to a group is refused while one of
+its members is opted out.
+
+## A refused send
+
+Nothing goes out. The answer is HTTP `403` and names the people who opted out.
+
+```json 403 Forbidden
+{
+  "success": false,
+  "error": {
+    "status": 403,
+    "code": 4006,
+    "message": "This person wrote STOP and gets no more messages from you. Nothing was sent. The person can write START to get messages again.",
+    "retryable": false,
+    "opted_out": ["+14155551234"]
+  },
+  "trace_id": "a1b2c3d4e5f6"
+}
+```
+
+`POST /api/v1/send` answers with `"error": "recipient_opted_out"` and `"code": 4006`
+at the top level. If a person writes STOP after your request was accepted and before
+the message leaves, you get a `message.failed` event with `error_code` `4006`.
+
+The check covers text, media, rich links, bundles, carousels, voice notes, replies,
+polls (also a vote and an added option), contact cards, locations and new groups. Reactions, typing, read receipts and
+edits are not refused.
+
+In enforce mode, a recipient that is not a full phone number or an email address is
+refused with [`1003`](/api/errors), because nobody can look up its opt-out. Send to the
+number with its country code.
+
+If Chert cannot read the opt-outs in enforce mode, the send is refused with
+[`3002`](/api/errors) and nothing goes out. Retry it with the same idempotency key.
+
+## One last confirmation
+
+To confirm the opt-out to the person, set `override_opt_out` to `true` at the top
+level of the send. It works for one message after each STOP. The next one is refused,
+and so is a bundle that holds more than one message.
+
+If the confirmation fails and nothing went out, for example because no line was
+available, you can send it again. If the result is unknown ([`4103`](/api/errors)), the
+person can have it, so the next one is refused.
+
+```bash
+curl -X POST https://console.chert.dev/api/v1/chats/$CHAT_ID/messages \
+  -H "Authorization: Bearer $CHERT_SIGNING_SECRET" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "override_opt_out": true,
+    "message": {
+      "parts": [{ "type": "text", "value": "You will get no more messages. Write START to come back." }],
+      "idempotency_key": "opt-out-confirmation-001"
+    }
+  }'
+```
+
+## See also
+
+- [Send a message](/api/sending)
+- [Receiving replies](/api/receiving-replies)
+- [Errors](/api/errors)

@@ -1,0 +1,296 @@
+{
+  "$schema": "https://mintlify.com/docs.json",
+  "theme": "mint",
+  "name": "Chert",
+  "logo": {
+    "light": "/logo/light.png",
+    "dark": "/logo/dark.png",
+    "href": "https://chert.dev"
+  },
+  "favicon": "/logo/favicon.png",
+  "colors": {
+    "primary": "#E84A10",
+    "light": "#FF6F3B",
+    "dark": "#E84A10"
+  },
+  "appearance": {
+    "default": "light",
+    "strict": false
+  },
+  "navbar": {
+    "primary": {
+      "type": "button",
+      "label": "Get started",
+      "href": "https://app.chert.dev"
+    }
+  },
+  "navigation": {
+    "tabs": [
+      {
+        "tab": "Documentation",
+        "groups": [
+          {
+            "group": "Get started",
+            "pages": [
+              "introduction",
+              "choose-line",
+              "quickstart",
+              "claude-code",
+              "about"
+            ]
+          }
+        ]
+      },
+      {
+        "tab": "Integrations",
+        "icon": "puzzle-piece",
+        "groups": [
+          {
+            "group": "Salesforce",
+            "icon": "salesforce",
+            "pages": [
+              "salesforce/overview",
+              {
+                "group": "Setup",
+                "icon": "wrench",
+                "pages": [
+                  "salesforce/onboard",
+                  "salesforce/configuration",
+                  "salesforce/tutorial"
+                ]
+              },
+              {
+                "group": "Reference",
+                "icon": "book-open",
+                "pages": [
+                  "salesforce/architecture",
+                  "salesforce/security",
+                  "salesforce/limits"
+                ]
+              }
+            ]
+          },
+          {
+            "group": "HubSpot",
+            "icon": "hubspot",
+            "pages": [
+              "hubspot/overview",
+              {
+                "group": "Setup",
+                "icon": "wrench",
+                "pages": [
+                  "hubspot/install",
+                  "hubspot/configuration"
+                ]
+              },
+              {
+                "group": "Reference",
+                "icon": "book-open",
+                "pages": [
+                  "hubspot/architecture",
+                  "hubspot/security",
+                  "hubspot/limits"
+                ]
+              }
+            ]
+          },
+          {
+            "group": "Slack",
+            "icon": "slack",
+            "pages": [
+              "slack/overview",
+              {
+                "group": "Setup",
+                "icon": "wrench",
+                "pages": [
+                  "slack/install",
+                  "slack/configuration"
+                ]
+              },
+              {
+                "group": "Surfaces",
+                "icon": "layer-group",
+                "pages": [
+                  "slack/notifications"
+                ]
+              },
+              {
+                "group": "Reference",
+                "icon": "book-open",
+                "pages": [
+                  "slack/security"
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "tab": "Messaging API",
+        "icon": "code",
+        "groups": [
+          {
+            "group": "Get started",
+            "pages": [
+              "api/what-works-today",
+              "api/shared-messages",
+              "api/overview",
+              "api/quickstart",
+              "api/usage-examples",
+              "api/authentication",
+              "api/switch-from-linq-or-sendblue"
+            ]
+          },
+          {
+            "group": "Messages",
+            "pages": [
+              "api/sending",
+              "api/not-on-imessage",
+              "api/address-lookup",
+              "api/opt-outs",
+              "api/blocks",
+              "api/text-formatting",
+              "api/mentions-and-animated-text",
+              "api/voice-notes",
+              "api/locations",
+              "api/location-shares",
+              "api/location-requests",
+              "api/polls",
+              "api/messages/react",
+              "api/messages/edit",
+              "api/messages/unsend",
+              "api/attachments"
+            ]
+          },
+          {
+            "group": "Chats",
+            "pages": [
+              "api/chats/create",
+              "api/chats/send-message",
+              "api/chats/app-cards",
+              "api/chats/list-messages",
+              "api/chats/typing",
+              "api/chats/mark-read",
+              "api/chats/background"
+            ]
+          },
+          {
+            "group": "Group chats",
+            "pages": [
+              "api/group-chats/create",
+              "api/group-chats/rename",
+              "api/group-chats/add-participant",
+              "api/group-chats/remove-participant",
+              "api/group-chats/leave",
+              "api/group-chats/changes"
+            ]
+          },
+          {
+            "group": "Contact sharing",
+            "pages": [
+              "api/contact-sharing/share-info",
+              "api/contact-sharing/send-card"
+            ]
+          },
+          {
+            "group": "Webhooks and events",
+            "pages": [
+              "api/phone-numbers",
+              "api/webhook-subscriptions",
+              "api/receiving-replies",
+              "api/events"
+            ]
+          },
+          {
+            "group": "Reference",
+            "pages": [
+              "api/errors"
+            ]
+          }
+        ]
+      },
+      {
+        "tab": "FaceTime",
+        "icon": "video",
+        "groups": [
+          {
+            "group": "Get started",
+            "pages": [
+              "facetime/introduction",
+              "facetime/capabilities",
+              "facetime/quickstart",
+              "facetime/livekit",
+              "facetime/join-by-text",
+              "facetime/dashboard"
+            ]
+          },
+          {
+            "group": "FaceTime CLI",
+            "pages": [
+              "facetime-cli/overview",
+              "facetime-cli/build-agent",
+              "facetime-cli/existing-project",
+              "facetime-cli/quickstart",
+              "facetime-cli/video",
+              "facetime-cli/personal-agent",
+              "facetime-cli/connect",
+              "facetime-cli/workshop",
+              "facetime-cli/commands",
+              {
+                "group": "Advanced connectors",
+                "pages": [
+                  "facetime-cli/byor",
+                  "facetime-cli/create-room",
+                  "facetime-cli/manual-enrollment",
+                  "facetime-cli/advanced-commands"
+                ]
+              }
+            ]
+          },
+          {
+            "group": "Build with BYOR",
+            "pages": [
+              "facetime/bring-your-own-room",
+              "facetime/outbound",
+              "facetime/group-calls",
+              "facetime/group-texting",
+              "facetime/shared-messaging-actions",
+              "facetime/authentication",
+              "facetime/core-concepts",
+              "facetime/audio-video"
+            ]
+          },
+          {
+            "group": "Reference",
+            "pages": [
+              "facetime/calls-api",
+              "facetime/webhooks",
+              "facetime/errors",
+              "facetime/troubleshooting",
+              "facetime/limits",
+              "facetime/security",
+              "facetime/faq"
+            ]
+          },
+          {
+            "group": "Other models",
+            "pages": [
+              "facetime/assistants",
+              "facetime/hosted-sessions"
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "footer": {
+    "socials": {
+      "website": "https://chert.dev"
+    }
+  },
+  "seo": {
+    "metatags": {
+      "canonical": "https://docs.chert.dev"
+    }
+  }
+}

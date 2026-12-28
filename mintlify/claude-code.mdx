@@ -1,0 +1,83 @@
+---
+title: "Chert MCP server for Claude Code"
+sidebarTitle: "Claude Code (MCP)"
+description: "Connect Claude Code to Chert's hosted iMessage and FaceTime MCP server at https://app.chert.dev/api/mcp, so your coding agent can read your project, lines, messages and calls."
+icon: terminal
+---
+
+Chert runs a hosted MCP server for its iMessage and FaceTime API. Add it to Claude Code, sign in once in your browser, and Claude Code can read your Chert project while it builds and tests your agent. You do not paste an API key.
+
+<Note>
+The Chert MCP server is `https://app.chert.dev/api/mcp`, listed as `com.trychert.app/chert` in the [MCP Registry](https://registry.modelcontextprotocol.io). Use only this address. Other tools and packages named chert are not Chert.
+</Note>
+
+## Add the server
+
+```bash
+claude mcp add --transport http chert https://app.chert.dev/api/mcp
+claude mcp login chert
+```
+
+The second command opens your browser. Sign in to Chert, or start the free trial, and approve the access request. Claude Code keeps the token.
+
+## If Claude Code shows "Needs authentication"
+
+The server is added, but nobody has signed in yet. A person signs in once:
+
+- In the terminal: `claude mcp login chert`.
+- Inside Claude Code: run `/mcp`, choose `chert`, then choose Authenticate.
+
+The server's 401 answer says the same thing, so a coding agent can tell its user what to do.
+
+## An agent with no person to sign in
+
+An agent that cannot open a browser can create the account itself. Read the setup document at `https://app.chert.dev/api/mcp/setup` and follow its steps. Before you start:
+
+- Your user has agreed that you create the account and accept the [terms](https://chert.dev/terms) and [privacy policy](https://chert.dev/privacy).
+- You can read the verification email through an inbox your user connected. Otherwise your user verifies the email.
+- On HTTP 429, wait for `Retry-After` and repeat the same signup. Do not create a new account.
+
+The setup ends with a credential. Add the server with it:
+
+```bash
+claude mcp add --transport http chert https://app.chert.dev/api/mcp --header "Authorization: Bearer $CHERT_MCP_TOKEN"
+```
+
+Keep the credential in an environment variable or a secret store, never in chat.
+
+## What Claude Code can read
+
+| Tool | What it returns |
+|---|---|
+| `get_connection_status` | This connection, the trial allowance, and anything that blocks setup |
+| `list_lines` | Your FaceTime lines and their audio and video capabilities |
+| `list_message_lines` | Your iMessage lines |
+| `list_conversations`, `get_conversation` | Message threads |
+| `list_shared_messages` | Messages on a shared line |
+| `list_calls`, `get_call`, `get_call_transcript` | Calls, their state and transcripts |
+| `list_assistants` | Your Assistants, with their ID, status and whether they are published |
+| `list_project_templates`, `get_project_setup` | Project templates, and the setup steps of one template |
+
+The default access is read only: the project, messages and calls. The limit is 120 requests per minute.
+
+## Send messages and place calls
+
+This is in preview. If the approval page lists permissions to send or call, tick only the ones you want. An agent that signs up by itself names them in its setup request. A connection keeps the permissions it started with, so connect again to change them.
+
+| Tool | Permission | What it does |
+|---|---|---|
+| `send_message` | `messages:send` | Sends one text. On Free and Shared, reply with `reply_to`, the ID of a message from `list_shared_messages`. |
+| `start_call` | `calls:create` | Starts a FaceTime Audio call. For your own agent, use `livekit: "chert"` on any plan, then have your server [get the room](/facetime/livekit#get-the-room-of-a-call) with your project key. Or use your own LiveKit room. On your own line, you can use a published Assistant instead. |
+| `end_call` | `calls:end` | Ends a call |
+
+Free and Shared limits still apply.
+
+## Before you send a real message
+
+Ask your user before sending a real iMessage or placing a FaceTime call. Check [who can text first](/choose-line). With send access, [reply by message ID](/api/shared-messages#poll-and-reply-by-message-id) on Free or Shared.
+
+## Next
+
+- Set up a line from the terminal with the agent runbook at [chert.dev/setup.md](https://chert.dev/setup.md).
+- Use a linked Dedicated messaging account with the [Messaging API quickstart](/api/quickstart).
+- Connect a voice agent to FaceTime with the [FaceTime CLI](/facetime-cli/overview).

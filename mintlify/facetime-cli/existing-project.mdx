@@ -1,0 +1,40 @@
+---
+title: "Quickstart: a Shared project that already exists"
+sidebarTitle: "Existing Shared project"
+description: "Select an existing project, start a hosted voice agent and test iMessage and FaceTime."
+---
+
+Use this path if your project already has an active Shared line. Sign in as an owner or admin. For a first trial, [start here](/quickstart).
+
+## Select your project
+
+Use Node 24. If you work behind a proxy, [configure it first](/facetime/troubleshooting#backend_unreachable).
+
+```bash
+npm install -g @trychert/facetime@0.1.0-beta.22
+chert login --device --backend https://app.chert.dev
+chert whoami
+```
+
+Open the printed address, compare the code, choose the project in **Project**, then approve. Check the project against the one in [the dashboard](https://app.chert.dev/projects) before continuing. If it differs, repeat the login command and select the right project. A new login replaces this computer's saved sign-in. The published CLI remembers the address you used.
+
+Skip `chert onboard` for an active line. With no saved onboarding state, ordinary onboarding can open a second browser sign-in and create or reuse the default demo project. `--skip-demo` skips the call and `--no-browser` suppresses opening a tab. Neither selects a project.
+
+If the selected project still needs shared allocation and phone setup, sign in as above, then run `chert onboard --project "$PROJECT_ID" --skip-demo` with its UUID. The ID must match the approved project. Complete the displayed verification steps and check **Lines**.
+
+## Start a voice agent
+
+Where hosted agents are enabled, this publishes or replaces the project's hosted description. No LiveKit keys or local server are required.
+
+```bash
+chert agent on "Greet callers and help them plan a short study session."
+chert agent status
+```
+
+Look for the agent to be on and Chert to hold the line. If a local connector holds it, stop that session after the call ends. Run `chert agent off` to disable hosting. If hosted agents are unavailable or you want your own code, [run the voice starter](/facetime-cli/build-agent).
+
+## Test both paths
+
+1. [Join from an iPhone](/facetime/join-by-text) and wait for confirmation.
+2. Send a separate text. Check **Messages** and [read the inbox and send a reply](/api/shared-messages). Hosting a voice agent doesn't run your text handler.
+3. From the joined number, start a FaceTime Audio call to the number in **Lines**. Listen for the greeting, ask a question and hang up. Check **Calls**. If the call drops, see [Troubleshooting](/facetime/troubleshooting).

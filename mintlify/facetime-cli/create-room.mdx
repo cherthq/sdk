@@ -1,0 +1,66 @@
+---
+title: "FaceTime CLI custom create-room adapter"
+sidebarTitle: "Custom create-room adapter"
+description: "Let the connector create rooms for a compatible named LiveKit agent."
+---
+
+**Advanced:** ordinary named LiveKit agents should use [chert dev](/facetime-cli/quickstart). Use this optional mode when you want the connector to create a LiveKit room, dispatch your agent, and clean up the call's resources. **`chert create-room` starts a long-running connector; it creates a room when a call arrives, not at startup.**
+
+This adapter works only with [your own LiveKit project](/facetime/livekit#your-own-livekit), because it creates rooms and dispatches your agent with your LiveKit API key. With `chert dev`, Chert makes the rooms for you.
+
+<Note>
+This private-preview adapter requires a qualified agent integration. An arbitrary LiveKit agent or an existing webhook URL is not enough. For application-owned sessions, use the [Custom BYOR callbacks](/facetime-cli/byor).
+</Note>
+
+## Before you start
+
+- Complete [manual connector enrollment](/facetime-cli/manual-enrollment) for create-room mode; use Node **22.12+ (22.x), 24.x or 26.x** on macOS or Linux with durable local storage.
+- Run a named LiveKit agent with a verified `chert-adapter-v1` health/cancellation hook on the same host, listening on literal loopback (`127.0.0.1`).
+- Obtain the exact agent name, deployment identifier, boot identifier, LiveKit URL, and hook port from that integration.
+- Supply `LIVEKIT_API_KEY`, `LIVEKIT_API_SECRET`, and `CHERT_HOOK_SECRET` securely to the connector process. Do not put secret values in command arguments or source control.
+
+## 1. Install and initialize
+
+Install the published package in your application:
+
+```bash
+npm install --save-exact @trychert/facetime@0.1.0-beta.22
+```
+
+Replace the uppercase placeholders with your integration's values:
+
+```bash
+npx --no-install chert init --non-interactive --mode create-room \
+  --config "$PWD/chert-room.json" --state-dir "$PWD/.chert/room-state" \
+  --agent-name AGENT_NAME --deployment DEPLOYMENT_ID --boot BOOT_ID \
+  --livekit-url wss://YOUR_LIVEKIT_HOST \
+  --hook-origin http://127.0.0.1:HOOK_PORT
+```
+
+Use fresh config and state paths. The CLI does not start your agent or install its hook.
+
+## 2. Check the integration
+
+Start your agent, then run:
+
+```bash
+npx --no-install chert check --config "$PWD/chert-room.json" --json
+```
+
+This checks the configuration and adapter health without allocating a room. Exit **3** currently means partial diagnostics; inspect the results before proceeding. Process liveness alone does not establish per-call readiness.
+
+## 3. Enroll and start
+
+Follow [Manual connector enrollment](/facetime-cli/manual-enrollment), using `chert-room.json` as the base config and a fresh output config such as `chert-room.enrolled.json`. Use `create-room` instead of `byor` when starting the connector:
+
+```bash
+npx --no-install chert create-room --config "$PWD/chert-room.enrolled.json" --json
+```
+
+After activation, an incoming call triggers room creation and named dispatch. The adapter waits for the expected agent to become ready before accepting. Call your line with FaceTime Audio, check two-way audio, and verify cleanup after hangup.
+
+## Current limits
+
+Preparation must finish within the supplied call deadline; the adapter enforces a maximum **60-second resource lifetime**, with one active call at a time. This adapter supports audio only; that restriction does not apply to
+[`chert dev`](/facetime-cli/video) or [`chert byor`](/facetime-cli/byor), which
+support audio and video. Use BYOR for application-managed session lifetimes; changing modes requires a fresh config, state directory, and enrollment.

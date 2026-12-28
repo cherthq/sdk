@@ -1,0 +1,71 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 360" font-family="'General Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="13" role="img" aria-labelledby="title-hs-system-landscape">
+  <title id="title-hs-system-landscape">HubSpot account components call Chert messaging service which delivers via phone-line pool.</title>
+  <defs>
+    <marker id="arrH1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#3a3a3a"/>
+    </marker>
+  </defs>
+
+  <rect x="0" y="0" width="1000" height="360" fill="#F7F5EF"/>
+  <text x="20" y="36" font-weight="600" fill="#3a3a3a" font-size="14">System Landscape</text>
+
+  <!-- HubSpot account cluster -->
+  <rect x="20" y="60" width="320" height="240" rx="10" fill="#EDF3FE" stroke="#1B5DCC" stroke-width="1.5"/>
+  <text x="40" y="86" font-weight="600" fill="#1B5DCC">HubSpot Account</text>
+
+  <rect x="40" y="104" width="280" height="36" rx="5" fill="#FFFDF8" stroke="#1B5DCC"/>
+  <text x="180" y="127" text-anchor="middle">Sidebar UI extension (contact record)</text>
+
+  <rect x="40" y="152" width="280" height="36" rx="5" fill="#FFFDF8" stroke="#1B5DCC"/>
+  <text x="180" y="175" text-anchor="middle">Workflow custom action</text>
+
+  <rect x="40" y="200" width="280" height="36" rx="5" fill="#FFFDF8" stroke="#1B5DCC"/>
+  <text x="180" y="223" text-anchor="middle">Webhook subscriptions</text>
+
+  <rect x="40" y="248" width="280" height="40" rx="5" fill="#FFFDF8" stroke="#1B5DCC"/>
+  <text x="180" y="266" text-anchor="middle">Contact timeline</text>
+  <text x="180" y="282" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, Menlo, monospace" font-size="11" fill="#555">Communication engagements</text>
+
+  <!-- Outbound wire -->
+  <line x1="340" y1="170" x2="430" y2="170" stroke="#3a3a3a" stroke-width="2" marker-end="url(#arrH1)"/>
+  <text x="385" y="160" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, Menlo, monospace" font-size="11">HTTPS · Signature v3</text>
+
+  <!-- Chert -->
+  <rect x="430" y="60" width="280" height="240" rx="10" fill="#FFFDF8" stroke="#E84A10" stroke-width="1.5"/>
+  <text x="450" y="86" font-weight="600" fill="#E84A10">Chert Messaging Service</text>
+
+  <rect x="450" y="104" width="240" height="36" rx="5" fill="#FFFFFF" stroke="#E84A10"/>
+  <text x="570" y="127" text-anchor="middle">OAuth + signature verification</text>
+
+  <rect x="450" y="152" width="240" height="36" rx="5" fill="#FFFFFF" stroke="#E84A10"/>
+  <text x="570" y="175" text-anchor="middle">Tenant lookup + lead resolve</text>
+
+  <rect x="450" y="200" width="240" height="36" rx="5" fill="#FFFFFF" stroke="#E84A10"/>
+  <text x="570" y="223" text-anchor="middle">Send dispatcher + idempotency</text>
+
+  <rect x="450" y="248" width="240" height="40" rx="5" fill="#FFFFFF" stroke="#E84A10"/>
+  <text x="570" y="266" text-anchor="middle">Reply push</text>
+  <text x="570" y="282" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, Menlo, monospace" font-size="11" fill="#555">console.trychert.com</text>
+
+  <!-- Delivery wire -->
+  <line x1="710" y1="220" x2="800" y2="220" stroke="#3a3a3a" stroke-width="2" marker-end="url(#arrH1)"/>
+  <text x="755" y="210" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, Menlo, monospace" font-size="11">TCP</text>
+
+  <!-- Delivery cluster -->
+  <rect x="800" y="60" width="180" height="240" rx="10" fill="#F0F0F0" stroke="#777" stroke-width="1.5"/>
+  <text x="820" y="86" font-weight="600" fill="#3a3a3a">Delivery</text>
+
+  <rect x="820" y="104" width="140" height="36" rx="5" fill="#FFFFFF" stroke="#777"/>
+  <text x="890" y="127" text-anchor="middle">Phone lines</text>
+
+  <rect x="820" y="152" width="140" height="36" rx="5" fill="#FFFFFF" stroke="#777"/>
+  <text x="890" y="175" text-anchor="middle">Carrier</text>
+
+  <rect x="820" y="200" width="140" height="40" rx="5" fill="#FFFFFF" stroke="#777"/>
+  <text x="890" y="218" text-anchor="middle">Recipient</text>
+  <text x="890" y="234" text-anchor="middle" font-size="11" fill="#555">device</text>
+
+  <!-- Reply path back to HubSpot -->
+  <path d="M 800,328 L 340,328" stroke="#3a3a3a" stroke-width="1.5" stroke-dasharray="5 4" fill="none" marker-end="url(#arrH1)"/>
+  <text x="570" y="346" text-anchor="middle" font-size="11" fill="#3a3a3a">Inbound replies — Chert pushes Communication engagement onto the contact timeline</text>
+</svg>

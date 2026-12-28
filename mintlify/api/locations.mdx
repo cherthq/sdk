@@ -1,0 +1,120 @@
+---
+title: "Send a location over iMessage"
+sidebarTitle: "Send a location"
+description: POST /api/v1/locations - send a one-time location pin.
+icon: map-pin
+---
+
+Sends a one-time location pin to a phone number when location sharing is enabled on the selected sender line.
+
+<Warning>
+This is not Find My or ongoing Live Location sharing. It sends one fixed latitude/longitude. The recipient cannot follow movement from this endpoint. To share the line's own live location on enabled lines, see [Share the line's live location](/api/location-shares).
+</Warning>
+
+Use this when you already have coordinates and want the recipient to receive a Maps-style location card when their sender line supports it. On the newer location-card-enabled lines, `auto` selects the card path and a failure does not automatically send a URL. Choose `geo_url` explicitly for URL-only delivery. Other enabled lines can retain their existing `auto` fallback behavior. If the selected sender line does not support location sends, Chert returns `4099`.
+
+## Request
+
+```bash
+curl -X POST https://console.chert.dev/api/v1/locations \
+  -H "Authorization: Bearer $CHERT_SIGNING_SECRET" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "phone": "+14155551234",
+    "latitude": 40.758896,
+    "longitude": -73.985130,
+    "label": "Times Square",
+    "address": "Manhattan, NY",
+    "fallback_mode": "auto",
+    "expires_at": "2026-06-02T23:00:00Z",
+    "idempotency_key": "loc-2026-06-02-001"
+  }'
+```
+
+## Lines with location cards
+
+Most Dedicated lines send the pin as a native location card. A card
+requires `phone` in E.164 form, an existing direct iMessage chat belonging to the
+sender, and a nonempty `idempotency_key` up to 128 characters. Groups, email
+recipients, `chat_id`, custom `url`, and `vcard` are not supported on this path.
+
+An accepted request returns `202` with `message_id`, `status`, `delivery`,
+`location`, and `status_url`. Read the returned `status_url`
+(`GET /api/v1/locations/{message_id}`) with the same authentication to inspect
+recorded queued/acknowledged/sent/delivered evidence. Acceptance or acknowledgement
+is not recipient rendering. This status route applies to the enabled card path;
+do not assume every older location response includes it.
+
+Preserve the same key and original request. A changed key creates another send.
+After an uncertain result or `retryable: false`, reconcile before sending again;
+do not automatically downgrade a requested card to a URL.
+
+## Advanced chat routing — other enabled lines
+
+Use this section only when Chert confirms the line supports this legacy routing.
+Location-card-enabled lines reject `chat_id`. Most callers should send by `phone`. `chat_id` is only for Chert-provided delivery chat ids; it is not the UUID returned by `POST /api/v1/chats`.
+
+```json
+{
+  "chat_id": "iMessage;+;chat42",
+  "latitude": 40.758896,
+  "longitude": -73.985130,
+  "label": "Times Square"
+}
+```
+
+## Response — existing location path
+
+```json
+{
+  "message_id": "msg_01H...",
+  "status": "queued",
+  "phone_line_id": "pl_15555550100",
+  "delivery": "queued",
+  "location": {
+    "latitude": 40.758896,
+    "longitude": -73.98513,
+    "label": "Times Square",
+    "address": "Manhattan, NY",
+    "mode": "balloon",
+    "fallback_mode_requested": "auto"
+  }
+}
+```
+
+`202` means the location request was accepted by the sender line. The final recipient UI is device-dependent: supported iMessage clients may render a map card; fallback clients receive a tappable Apple Maps URL.
+
+## Fields
+
+| Field | Required | Notes |
+|---|---|---|
+| `phone` | Yes, unless `chat_id` is set | Recipient in E.164 format. Pass either `phone` or `chat_id`, not both. |
+| `chat_id` | Yes, unless `phone` is set | Chert-provided delivery chat id. This is not the public UUID returned by `/api/v1/chats`. Pass either `chat_id` or `phone`, not both. |
+| `latitude` | Yes | Number from `-90` to `90`. |
+| `longitude` | Yes | Number from `-180` to `180`. |
+| `label` | No | Place name shown in the card or text fallback. |
+| `address` | No | Secondary place text. |
+| `url` | No | Unsupported on the native card path. Otherwise omit unless Chert confirms support. |
+| `fallback_mode` | No | Native card path: `auto` selects a card without automatic URL fallback; `balloon` requests a card; `geo_url` explicitly requests URL text. `vcard` is unsupported. |
+| `expires_at` | No | Stored and echoed for your own bookkeeping. It does not create an ongoing or expiring Live Location share on the recipient device. |
+| `phone_line_id` | No | Use a specific assigned sender line. Most callers should omit this. |
+| `idempotency_key` | Required for the native card path | Nonempty, up to 128 characters on that path. Preserve the same key and request; do not retry uncertain outcomes automatically. |
+| `external_id` | No | Your application record id. |
+
+## Common errors
+
+| Code | When |
+|---|---|
+| `1001` | Missing `phone`/`chat_id`. On a line with native cards, also a missing `idempotency_key`, or `chat_id`, `url` or `vcard` in the request. |
+| `1002` | Both `phone` and `chat_id` were passed, or coordinates are missing or out of range. |
+| `1003` | Invalid `phone`. |
+| `3002` | No eligible sender line is available for location sharing. |
+| `4103` | HTTP `502`, not retryable. The result is not known: the location may have gone out. Check the conversation before sending again. |
+| `4099` | Location sharing is not available on the selected sender line, or the requested mode is unsupported. |
+
+## See also
+
+- [Sending](/api/sending)
+- [Create a chat](/api/chats/create)
+- [Send a message](/api/chats/send-message)
+- [Errors](/api/errors)

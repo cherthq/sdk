@@ -1,0 +1,260 @@
+---
+title: "iMessage API errors"
+sidebarTitle: "Errors"
+description: Every error code the Messaging API returns, with recommended actions.
+icon: triangle-exclamation
+---
+
+All errors return a structured JSON envelope:
+
+```json
+{
+  "success": false,
+  "error": {
+    "status": 400,
+    "code": 1001,
+    "message": "Missing required field: phone",
+    "retryable": false
+  },
+  "trace_id": "a1b2c3d4e5f6"
+}
+```
+
+Some codes attach extra context fields next to `code`/`message`/`retryable`:
+
+| Field | When |
+|---|---|
+| `retry_after` | May be present on rate-limit and capacity errors (`1007`, `4002`) — not guaranteed. Seconds to wait; when present, also mirrored in the `Retry-After` header. See [Retry guidance](#retry-guidance) before retrying sends. |
+| `attachment_index` | `1011`/`1002` / `5xxx` raised by a specific entry in an `attachments` or `images` array. 0-based index of the offending entry. |
+| `allowed_effects` | `4098 UNKNOWN_EFFECT`. The current list of valid `effect` values. |
+| `opted_out` | `4006`. The recipients who wrote STOP. |
+| `blocked` | `4007`. The recipients on your block list. |
+
+<ResponseField name="error.status" type="integer">
+  The HTTP status code, repeated in the body for convenience. Note that the HTTP status is **not** derivable from the `code` range — e.g. `1011` is a `1xxx` code returned with HTTP `409`.
+</ResponseField>
+<ResponseField name="error.code" type="integer">
+  A stable integer — build your error-handling logic against it. Never changes for a given failure class.
+</ResponseField>
+<ResponseField name="error.message" type="string">
+  Human-readable detail. May change between releases — do not branch on it. Internal delivery names, env var names, raw database errors, and crypto-step detail are deliberately **not** included; the full detail is logged server-side under `trace_id`.
+</ResponseField>
+<ResponseField name="error.retryable" type="boolean">
+  Indicates whether an error may be transient. For sends, it does not prove that another attempt is safe; see [Retry guidance](#retry-guidance). The value is generally `true` for `3xxx` server/infra errors, most `4xxx` delivery errors, and `1007` rate-limiting. Routes can override the default, so do not derive it from the code alone.
+</ResponseField>
+<ResponseField name="error.retry_after" type="integer" optional>
+  May be present on rate-limited / capacity responses (`1007`, `4002`) — not guaranteed. Seconds to wait before retrying; when present, mirrored in the `Retry-After` header. When absent, use exponential backoff if retrying is safe.
+</ResponseField>
+<ResponseField name="trace_id" type="string">
+  Correlation id for this response, also returned in the `X-Trace-ID` header (on both success and error responses). Log it with your request, so you can match a failure to a call.
+</ResponseField>
+
+The `code` field is a stable integer — build your error-handling logic against it. The `message` is human-readable and may change between releases.
+
+<Note>
+Except for some `POST /api/v1/send` errors (see the next note), every error path across all four customer-facing API surfaces — `/api/v1/*`, `/api/salesforce/*`, `/api/hubspot/*`, `/api/slack/*` — carries a numeric `code`, a human `message`, a `retryable` boolean, and a `trace_id`. Auth and signature failures return **distinct** codes (`2012 AUTH_MISSING`, `2004 AUTH_INVALID`, `2013 AUTH_TIMESTAMP_SKEW`) rather than one opaque "unauthorized".
+</Note>
+
+<Note>
+Some endpoints keep a **flat** shape rather than the `{success,error,trace_id}` envelope. `POST /api/v1/send` failures return `status: "failed"` with top-level `code` and `retryable`, plus a human-readable `reason` on `4xx` (or a generic `message` on `5xx`) and the targeted `lead_id`/`chat_id`/`convo_id` on `4xx` delivery failures — there is **no `trace_id`** on `/send` responses. `/api/salesforce/*` keeps an `{ ok: false, ... }` shape (the Apex client branches on `ok`) with `code` / `message` / `retryable` / `trace_id` added alongside. `/api/hubspot/*` webhook and workflow routes return HTTP `200` for logical failures (HubSpot's Events API contract) with the failure detail in `{ok:false,...}` / `outputFields:{ok:false,...}`. Numeric `code` values always mean what this page says. Some request errors of `POST /api/v1/send` have only `error` and a text `code`: `auth_failed`, `bad_body`, `missing_phone`, `missing_body`, `idempotency_collision`, `lead_not_found`, `lead_resolve_failed`, `attachment_not_found` and `attachment_not_uploaded`. See [Sending → Delivery failures](/api/sending#delivery-failures).
+</Note>
+
+---
+
+The numeric `code` is the stable contract. The HTTP status is chosen per-route and is **not** derivable from the code range. The `Retryable` column below is the default `error.retryable` value for that code; a route may override it (see `3003`).
+
+## 1xxx — request errors
+
+Fix the request before retrying.
+
+| Code | HTTP | Retryable | Meaning | Action |
+|---|---|---|---|---|
+| 1001 | 400 | No | Missing required field | Check the request body for the named field. |
+| 1002 | 400 | No | Invalid field value — also returned for malformed `attachments` arrays | Correct the field to a valid value. |
+| 1003 | 400 | No | Invalid phone number | Use E.164 format, e.g. `+15555550100`. |
+| 1004 | 400 | No | Invalid JSON | Check `content-type: application/json` and serialization. |
+| 1005 | 400 | No | First message in a new chat cannot contain URLs in text parts or legacy `link` parts | Use a `rich_link` part for previewed URLs, or send a URL-free first text and add links in a follow-up. |
+| 1006 | 400 / 422 | No | Too many parts in a single message, or more than 31 recipients (`422`) | Use at most 100 parts, at most 40 media parts by `url`, and at most 31 recipients. |
+| 1007 | 429 | **Yes** | Rate limited, or the follow-up limit on `POST /api/v1/chats/{id}/messages` | Rate limit: back off and retry; respect `retry_after` / `Retry-After` when present. Follow-up limit: not retryable even though `retryable` is `true`; wait for the contact to reply. See [Follow-up limit](/api/chats/send-message#follow-up-limit). |
+| 1008 | 400 | No | Consecutive text parts not permitted | Merge adjacent text parts into one. |
+| 1009 | 400 | No | Text too long: a text part holds up to 10,000 characters | Shorten the text, or send it in more than one message. |
+| 1010 | 400 | No | Unsupported messaging service | Only `imessage` is supported in v1. |
+| 1011 | 409 / 400 | No | Resource kind mismatch — wrong resource type for the operation, **or an attachment ref mixes `url` and `attachment_id`, or is missing `attachment_id`** | Address the operation at a resource of the correct type. For attachment errors the response includes `attachment_index`; the message hints "register via POST /api/v1/attachments first" when the id is missing. |
+| 1012 | 409 | No | Resource state invalid: the resource exists but is not in a usable state, or an `idempotency_key` was already used with a different body | Move the resource into a valid state before you retry. For a used key, send the same body or use a new key. |
+| 1013 | 409 | No | Contact has no usable phone number | The addressed contact/record carries no phone; enrich it or pick another. |
+
+## 2xxx — auth / resource errors
+
+Fix credentials or the target before retrying.
+
+| Code | HTTP | Retryable | Meaning | Action |
+|---|---|---|---|---|
+| 2001 | 404 | No | Tenant not found, tenant suspended, or a wrong bearer token sent without `x-chert-tenant` | Check the bearer token, and check that `x-chert-tenant` matches your registration response. |
+| 2002 | 404 | No | Chat not found | Verify the chat id belongs to your tenant. |
+| 2003 | 404 | No | Message not found | Verify the message id belongs to your tenant. |
+| 2004 | 401 | No | Invalid auth: a bad signature, or a bearer token that does not match the `x-chert-tenant` header | Re-sign with the current timestamp. See [Authentication](/api/authentication). |
+| 2005 | 403 | No | Forbidden | Your account cannot do this to this resource, for example change a group on a Shared line or upload before your email is verified. The `message` gives the reason. |
+| 2006 | 403 | No | Phone number not assigned to your tenant | Use a number from `GET /api/v1/phone-numbers`. |
+| 2007 | 403 | No | Email not verified | Click the link in the verification email sent at registration. |
+| 2008 | 402 | No | Account limit reached | Check your plan and payment in [Billing](https://app.chert.dev/billing) before you retry. |
+| 2010 | 403 | No | Integration not connected — a required OAuth integration is not linked | Connect the integration (Salesforce / HubSpot / Slack), then retry. |
+| 2011 | 404 | No | Resource not found — a generically addressed resource is missing (icp / list / sheet / sequence / lead / message) | Verify the id belongs to your tenant. |
+| 2012 | 401 | No | Auth missing — no credentials were supplied at all | Add the `x-chert-signature` header (or bearer token). See [Authentication](/api/authentication). |
+| 2013 | 401 | No | Auth timestamp skew — the signature timestamp is outside the allowed clock skew | Fix your system clock and re-sign with a fresh timestamp. |
+| 2014 | 400 | No | OAuth state invalid — the OAuth callback `state` is missing, expired, or mismatched | Restart the OAuth flow from the beginning. |
+
+## 3xxx — server / infrastructure errors
+
+Retryable with exponential backoff — **except `3003`**.
+
+| Code | HTTP | Retryable | Meaning | Action |
+|---|---|---|---|---|
+| 3001 | 500 | **Yes** | Internal server error | Retry with exponential backoff. For a send, read [Retrying sends](/api/sending#retrying-sends) first. If it continues, check the [status page](https://console.chert.dev/status) and retry later. |
+| 3002 | 503 | **Yes** | Delivery unavailable | Chert delivery infrastructure is unreachable. Retry after a short delay. |
+| 3003 | 500 / 503 | **No** | Delivery service not configured | Do not retry. The response carries `retryable: false`, and the same call gets the same answer. The line or integration lacks a setting that you cannot change. Use another line, or leave the feature out. |
+| 3004 | 502 | **Yes** | Delivery service error | Retry after a short delay; the dependency may be transiently failing. |
+
+## 4xxx — delivery errors
+
+Retryable except `4004`, `4005`, `4006`, `4007`, `4098`, `4099`, `4102`, `4103` and `4104`.
+
+| Code | HTTP | Retryable | Meaning | Action |
+|---|---|---|---|---|
+| 4001 | 502 | **Yes** | Delivery failed | The message was dispatched but the downstream rejected it. Check `message` (or top-level `reason` on the `/api/v1/send` flat response). |
+| 4002 | 503 | **Yes** | No line has capacity for this recipient. Not returned today: lines have no hourly limit. | Retry later. |
+| 4004 | 422 | No | Recipient not on iMessage (`recipient_not_on_imessage`) | A first message (or a follow-up in a chat where no message was ever delivered) failed because Apple reports the number cannot receive iMessage, or Apple reported it in the last 24 hours (`detected: "before_send"`, nothing sent). Remove the number, or send with `not_on_imessage: "sms_fallback"` so a line that supports it texts by SMS or RCS instead ([SMS fallback](/api/sending#sms-fallback)); `sms_fallback` then says `failed` or `no_sms_route`. Other follow-ups answer `4001` as before. A `message.failed` event with `error_code: 4004` follows. See [Numbers not on iMessage](/api/sending#numbers-not-on-imessage). |
+| 4005 | 409 | No | Line resting (`line_resting`) | A first message names a line resting from new conversations (Apple is limiting it) while another line can take it, or a first message failed on a line Apple limits. Send it from a line in `available_phone_line_ids`, or omit `phone_line_id`. Follow-ups keep working. With no other line, the message is sent with `warnings: ["line_resting"]` instead. See [Resting lines](/api/sending#resting-lines). |
+| 4006 | 403 | No | Recipient opted out (`recipient_opted_out`) | The person wrote STOP to you, and opt-out handling is on for your account or line. Nothing was sent. The person can write START to get messages again. See [Opt-outs](/api/opt-outs). |
+| 4007 | 403 | No | Recipient blocked (`recipient_blocked`) | The person is on your block list. Nothing was sent. Take the person off the list to send again. See [Block list](/api/blocks). |
+| 4098 | 400 | No | Unknown effect — the `effect` value is not in the whitelist | Response carries `allowed_effects: [...]` with the current valid set. Pick one of those values, or omit `effect`. |
+| 4102 | 502 | No | The line gave no message id for a rich link | The link may not have gone out. Check the conversation before sending again. |
+| 4103 | 502 | No | Delivery outcome unknown | The send started but its outcome could not be confirmed; the message may have been delivered. Check the conversation before sending again. Never retry automatically. A queued send reports this as `error: "delivery_unknown"` on `GET /api/v1/messages/{message_id}`. |
+| 4099 | 422 / 501 | No | Feature not supported in this context | Returned when a route, line, or request shape does not support the requested feature, including group-chat endpoints missing chat key / pinned line and `/messages/{id}/edit` past the 15-min window or on lines without edit support. Status varies by route. Not retryable. |
+
+## 5xxx — attachment errors
+
+Fix the request before retrying.
+
+| Code | HTTP | Retryable | Meaning | Action |
+|---|---|---|---|---|
+| 5001 | 404 / 410 / 422 | No | Attachment not found. `410`: the upload URL expired. `422` on chat sends: the file is not uploaded yet | Verify the `attachment_id` belongs to your tenant. For `410`, create a new upload. For `422`, finish the upload first. |
+| 5002 | 413 | No | Attachment too large | Reduce file size below the limit. |
+| 5003 | 415 | No | Unsupported MIME type | Check the [supported uploads](/api/attachments#supported-uploads). |
+| 5004 | 409 | No | Attachment not yet uploaded, on `GET /api/v1/attachments/{id}/content` | Complete the PUT upload step first. |
+
+---
+
+## Error envelopes — examples
+
+```json 401 auth_missing
+{
+  "success": false,
+  "error": {
+    "status": 401,
+    "code": 2012,
+    "message": "No credentials supplied",
+    "retryable": false
+  },
+  "trace_id": "9f8e7d6c"
+}
+```
+
+```json 502 delivery_service_error
+{
+  "success": false,
+  "error": {
+    "status": 502,
+    "code": 3004,
+    "message": "A delivery service returned an error",
+    "retryable": true
+  },
+  "trace_id": "b2c3d4e5"
+}
+```
+
+```json 400 attachment_ref_invalid (POST /api/v1/send)
+{
+  "error": "attachments[2]: attachment ref may carry either attachment_id or url, not both",
+  "code": 1011,
+  "attachment_index": 2
+}
+```
+
+```json 400 unknown_effect
+{
+  "success": false,
+  "error": {
+    "status": 400,
+    "code": 4098,
+    "message": "Unknown effect: 'fireball'",
+    "retryable": false,
+    "allowed_effects": ["balloons", "celebration", "confetti", "echo", "fireworks", "gentle", "hearts", "invisible_ink", "lasers", "loud", "shooting_star", "slam", "spotlight"]
+  },
+  "trace_id": "d4e5f6a7"
+}
+```
+
+---
+
+## Retry guidance
+
+`error.retryable` indicates whether an error may be transient. For messaging
+operations, it does not establish that another send is safe. Before retrying
+`POST /api/v1/send`, read [Retrying sends](/api/sending#retrying-sends).
+The table describes general error classes, not a guarantee of safe redelivery.
+
+| Class | `retryable` | Strategy |
+|---|---|---|
+| `1xxx` except `1007` (400/409) | `false` | Fix the request and resubmit. |
+| `1007` (429) rate limit | `true` | Respect `retry_after` / `Retry-After` when present. Exponential backoff otherwise. |
+| `1007` (429) follow-up limit on `POST /api/v1/chats/{id}/messages` | `true` | Not retryable: no retry succeeds until a `message.received` arrives for that chat. Stop sending to the chat until then. |
+| `2xxx` (401/402/403/404) | `false` | Fix credentials, account state, integration connection, or target id — then resubmit. |
+| `3001` (500), `3002` (503) | `true` | Exponential backoff: 1s, 2s, 4s. |
+| `3003` (500/503) | `false` | The line or integration lacks a setting that you cannot change. A retry gets the same answer. Use another line, or leave the feature out. |
+| `3004` (502) | `true` | Delivery service failed transiently. Short delay, then retry. |
+| `4001` (502), `4002` (503) | `true` | Re-attempt after a short delay; check `message` for the reason. |
+| `4004` (422) | `false` | The number cannot receive iMessage. Remove it, or use SMS fallback where the line supports it. |
+| `4005` (409) | `false` | Send the first message from another line, or wait for `line.resumed`. |
+| `4006` (403) | `false` | Stop sending to this person until they write START. |
+| `4007` (403) | `false` | Take the person off your block list first. |
+| `4098` (400) | `false` | Pick a value from `allowed_effects` in the response, or omit the field. |
+| `4099` (422/501) | `false` | Feature not live in this context; do not retry. |
+| `5xxx` (404/409/410/413/415/422) | `false` | Fix the attachment reference and resubmit. |
+
+For `/send`, a saved failure is replayed rather than re-attempted. A missing
+saved result does not prove that delivery did not happen. Do not send again
+when delivery is uncertain without checking the outcome. Idempotency keys do
+not currently guarantee duplicate-free retries for `/send` or chat sends.
+
+### Queued send outcomes
+
+`POST /api/v1/chats` and `POST /api/v1/chats/{chat_id}/messages` return HTTP
+`202` with `status: "queued"`. Poll `GET /api/v1/messages/{message_id}` for the
+outcome. A queued send reaches one of these within about 20 minutes, or within
+24 hours while an automatic SMS retry is pending:
+
+| `status` | `code` | `retryable` | Meaning |
+|---|---|---|---|
+| `sent` | | | The send was confirmed. `sent` does not imply recipient delivery. |
+| `failed` | `4103` | `false` | `delivery_unknown`: the send started but its outcome could not be confirmed. Check the conversation; do not resend blindly. |
+| `failed` | `3001` | `true` | `send_not_started`: the send was accepted but never started. Nothing was sent; send again with a new `idempotency_key`. |
+| `failed` | other | per code | The line rejected the send; follow the code's retry guidance. |
+
+## See also
+
+- [Authentication](/api/authentication)
+- [Sending](/api/sending)
+- [Create a chat](/api/chats/create)
+
+### SMS retry failure
+
+`4104` (HTTP 502, `retryable: false`) means a confirmed send failed and automatic
+SMS retry was unavailable or also failed. Check the message status and line
+configuration before initiating a new send. An uncertain result is reported
+separately and must not be treated as proof that no message was sent.
+
+For SMS and RCS from the line's own number, `4104` is final: no part of the
+message reached the recipient, and you can send it from another line. It can come
+after a `sent` or `4103` answer, with a `message.failed` event. When only a part
+of a message with more than one bubble was not sent, the code stays `4103`: check
+the conversation before you send it again.

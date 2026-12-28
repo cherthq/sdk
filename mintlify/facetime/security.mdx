@@ -1,0 +1,49 @@
+---
+title: "FaceTime security"
+sidebarTitle: "Security"
+description: "Keep API keys and call-scoped room credentials on your backend."
+---
+
+## API keys
+
+Use project-scoped FaceTime API keys from your backend. Keys are displayed once, stored as hashes, and can be revoked. Use read scopes for read-only access and write scopes for mutations.
+
+## Webhooks
+
+Signing is optional and new integrations default to unsigned. Enable signing and verify the HMAC-SHA256 signature over the raw request body. Store the signing secret separately from your API key. See [Webhooks](/facetime/webhooks).
+
+## Room tokens from Chert
+
+When you use [Chert's LiveKit](/facetime/livekit), Chert keeps the LiveKit API key. The tokens you get open one call's room, no other room, and expire after two hours. Keep them on your backend, and do not log them.
+
+## Bring Your Own Room
+
+Keep your LiveKit API key and secret on your backend. Give Chert only a fresh room-scoped participant token for each call. Chert seals those credentials, restricts redemption to the authorized worker command, and scrubs them during terminal cleanup.
+
+Single-use credential redemption does not make the underlying LiveKit JWT inherently single-use. Restrict its permissions and validity window, and do not log it.
+
+## Caller identity
+
+Incoming webhooks can include `data.from` with the phone number or email address
+observed by FaceTime. Authenticated project call reads expose the captured value
+as `from`, and call history displays it when available. Neither this value nor
+`from_handle_hash` proves caller ownership or authorizes access.
+
+Legacy incoming events omit `data.from`. New-format events use `null` when no
+usable identity is available. Treat both as unknown and keep caller values out
+of generic logs. See [Webhooks](/facetime/webhooks#incoming-caller-identity) for
+the field shape and [Call records](/facetime/calls-api#record) for read behavior.
+
+The captured identity remains with the call record for retries and recovery.
+Ending a call or cleaning up room credentials does not delete it. Your receiver
+controls its own retained copies.
+
+<a id="transcripts" />
+
+## Retained records
+
+Call records and operational events may remain after room credentials are removed. Token expiry is not a guarantee that all call data has been deleted. Decide your own retention and consent rules before collecting sensitive conversation data.
+
+## Hosted Sessions
+
+Hosted Sessions is proposed. Use a [room from Chert](/facetime/livekit) or the documented BYOR credential flow for the current integration.

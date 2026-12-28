@@ -1,0 +1,121 @@
+---
+title: "FaceTime API quickstart"
+sidebarTitle: "Quickstart"
+description: "Receive or place a FaceTime call with your own agent."
+---
+
+For an active Shared line, [start with your project](/facetime-cli/existing-project). To start from working code, [run the starter](/facetime-cli/build-agent).
+
+## What to have ready
+
+- A Chert project and provisioned FaceTime line, including its handle and line ID.
+- A backend that can send requests to Chert. You don't need a LiveKit account: Chert makes a [LiveKit room](/facetime/livekit) for each call.
+- An agent that joins a LiveKit room with a URL and a token, publishes audio and consumes the caller's audio. For video calls, also publish and subscribe to video.
+- A person ready to place or answer the test call. A line handles one active call at a time by default.
+
+Chert operates the FaceTime endpoint; you do not need to install the open-source connector. For inbound calls, use an acceptance webhook or the [CLI](/facetime-cli/quickstart).
+`chert dev` and `chert byor` support audio and video without a webhook; the
+inbound steps below describe the webhook route. Outbound calls use an authenticated API request and require an outbound-enabled line.
+
+<a id="keys" />
+
+## 1. Get your project key
+
+Open **Developer → Project API keys**. Create a key with `facetime:write` for create/end and `facetime:read` for status/events. Store it on your backend and copy the Project ID.
+
+```bash
+export CHERT_API_KEY="<your-project-api-key>"
+export PROJECT_ID="<your-project-uuid>"
+export BASE=https://app.chert.dev/api
+```
+
+<a id="connectivity" />
+
+## 2. Choose your line
+
+```bash
+curl "$BASE/v1/lines" \
+  -H "Authorization: Bearer $CHERT_API_KEY" \
+  -H "X-Chert-Project-Id: $PROJECT_ID"
+```
+
+Confirm the line's worker is accepting calls with fresh readiness in **Lines**. For outbound, confirm that this line is enabled for outbound audio and, when requesting video, outbound video with fresh video readiness, then use its exact ID as `line_id`. Chert does not fall back to another line when it is unavailable.
+
+<a id="room" />
+
+## 3. Prepare your agent
+
+Your agent joins the call's room with a URL and a token that you [get from Chert](/facetime/livekit#get-the-room-of-a-call). Publish exactly one unmuted audio track. For outbound, keep the agent silent until `bridge_ready`.
+
+To use your own LiveKit project instead, follow [Bring Your Own Room](/facetime/bring-your-own-room). You then send `livekit_url`, `participant_token` and `remote_participant_identity` in place of `"livekit": "chert"` below.
+
+## 4. Choose a calling direction
+
+<Tabs>
+  <Tab title="Inbound">
+    <a id="webhook" />
+
+    Set the line to `customer_decides` with no default Assistant. Configure its HTTPS Integration URL. If you enable webhook signing, store the signing secret on your backend and verify incoming signatures.
+
+    On `call.incoming`, [get the room](/facetime/livekit#get-the-room-of-a-call) with `data.call_id` and start your agent in it. Return an accept response within the decision deadline (five seconds by default):
+
+    ```json
+    { "action": "accept", "livekit": "chert" }
+    ```
+
+    Call your provisioned handle using FaceTime Audio, or FaceTime Video on a video-enabled line. The [BYOR guide](/facetime/bring-your-own-room#inbound) covers the incoming event and decline response.
+  </Tab>
+  <Tab title="Outbound">
+    Your backend sends the request; no incoming-decision webhook is needed. This example requests FaceTime Video; use `video: false` for FaceTime Audio. Save this body as a protected local file named `outbound-call.json`, replacing the placeholders:
+
+    ```json
+    {
+      "direction": "outbound",
+      "mode": "customer_managed",
+      "line_id": "<your-line-uuid>",
+      "destination": "+15551234567",
+      "destination_type": "phone",
+      "media": { "audio": true, "video": true },
+      "livekit": "chert"
+    }
+    ```
+
+    Send it with a unique create key (8–200 characters):
+
+    ```bash
+    curl --fail-with-body "$BASE/v1/calls" \
+      -H "Authorization: Bearer $CHERT_API_KEY" \
+      -H "X-Chert-Project-Id: $PROJECT_ID" \
+      -H "Idempotency-Key: $CREATE_KEY" \
+      -H "Content-Type: application/json" \
+      --data-binary @outbound-call.json
+    ```
+
+    Set `CREATE_KEY` before running the command. HTTP `201` means allocated, not answered. Save `data.id` as `CALL_ID`. Retry an uncertain request with the same body and key; do not create a new attempt automatically.
+
+    [Get the room](/facetime/livekit#get-the-room-of-a-call) with that call ID right away and join your agent. Publish its audio and, for video, its video or avatar track. Chert calls the person only when your agent's audio is in the room, and waits about 10 seconds for it.
+
+    Poll `GET /api/v1/calls/<call ID>/events` with the same project headers. Start the greeting once on `bridge_ready`, or the corresponding outbound `call.started` webhook. Room join or an `active` status alone is insufficient. Ignore activation after termination.
+
+    See [Outbound](/facetime/outbound) for phone destinations, line selection, and the full flow.
+  </Tab>
+</Tabs>
+
+<a id="call" />
+
+## 5. Verify the call and cleanup
+
+Confirm clear two-way audio. For video calls, also confirm that the recipient sees your agent's current video and, when recipient capture is enabled, your agent receives the recipient's current video. Subscribe to the bridge's `facetime-remote-audio` track and, when enabled, `facetime-remote-video`.
+
+Hang up from either end, or end through the API using the call ID and a unique end key (8–200 characters):
+
+```bash
+curl --fail-with-body -X POST "$BASE/v1/calls/$CALL_ID/end" \
+  -H "Authorization: Bearer $CHERT_API_KEY" \
+  -H "X-Chert-Project-Id: $PROJECT_ID" \
+  -H "Idempotency-Key: $END_KEY" \
+  -H "Content-Type: application/json" \
+  --data-binary '{}'
+```
+
+Set `END_KEY` before running the command. HTTP `202` acknowledges the request. Check that FaceTime ends, the call becomes terminal, and the line becomes available again. Your backend must also stop its agent. Chert's room closes when everyone has left. See [Calls API](/facetime/calls-api).

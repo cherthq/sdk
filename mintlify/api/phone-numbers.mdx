@@ -1,0 +1,140 @@
+---
+title: "Phone numbers for the iMessage API"
+sidebarTitle: "Phone numbers"
+description: List your sender numbers and see the health of each line.
+icon: phone
+---
+
+Use this endpoint before `POST /api/v1/chats`. Pass one returned `phone_number` as the `from` value.
+Use `phone_line_id` when an endpoint lets you pin a send to a specific sender line.
+
+## Request
+
+```bash
+curl https://console.chert.dev/api/v1/phone-numbers \
+  -H "Authorization: Bearer $CHERT_SIGNING_SECRET"
+```
+
+## Response
+
+```json
+{
+  "phone_numbers": [
+    {
+      "id": "pl_01H...",
+      "phone_line_id": "pl_01H...",
+      "phone_number": "+15555550100",
+      "service": "imessage",
+      "is_active": true,
+      "capabilities": ["imessage", "send", "receive"]
+    }
+  ]
+}
+```
+
+## Fields
+
+| Field | Meaning |
+|---|---|
+| `id` | Stable Chert phone-line id. Same value as `phone_line_id`. |
+| `phone_line_id` | Use this with request fields named `phone_line_id`. |
+| `phone_number` | E.164 sender number. Use this as `from` in Chats. |
+| `service` | Currently `imessage` for Chert-managed sends. |
+| `is_active` | Whether the number can currently participate in messaging. |
+| `capabilities` | `send`, `receive`, `imessage`, and future service flags. A line that supports them also lists `inline_replies` ([answer a message](/api/chats/send-message#answer-a-message)), `effects` ([effects](/api/chats/send-message#add-an-effect)), `remove_reactions` ([remove a tapback](/api/messages/react#remove-a-standard-tapback)), `polls` ([votes as events, your own vote, added options and closing](/api/polls)), `unsend` ([take a message back](/api/messages/unsend)), `read_events` and `typing_events` ([read and typing events](/api/receiving-replies#read-and-typing-events)), `mentions` and `text_animations` ([mentions and animated text](/api/mentions-and-animated-text)), `request_location` ([ask for a location](/api/location-requests)), `sender_account` ([sender account](/api/receiving-replies#sender-account)), `group_backgrounds` ([backgrounds of groups](/api/chats/background#groups)), `group_changes` ([change a group](/api/group-chats/changes)), `stickers` ([stickers](/api/chats/send-message#send-a-sticker)) and `app_cards` ([app cards](/api/chats/app-cards)). |
+
+Chert pins a sender line after the first successful conversation with a recipient. Follow-ups reuse that line automatically.
+
+For [native voice notes](/api/voice-notes), choose an active line whose
+`capabilities` includes `send` and that Chert has enabled for voice notes.
+Stage with its `phone_line_id`, then copy the exact `phone_line_id` returned by
+staging into `/send`. Staged voice-note IDs cannot move between lines.
+
+## Health of one line
+
+`GET /api/v1/phone-numbers/{id}` returns one line with its health, its counts and its limits.
+
+```bash
+curl https://console.chert.dev/api/v1/phone-numbers/$PHONE_LINE_ID \
+  -H "Authorization: Bearer $CHERT_SIGNING_SECRET"
+```
+
+```json
+{
+  "id": "2a4b6c8d-0e1f-4a3b-8c5d-7e9f1a2b3c4d",
+  "phone_line_id": "2a4b6c8d-0e1f-4a3b-8c5d-7e9f1a2b3c4d",
+  "phone_number": "+15555550100",
+  "service": "imessage",
+  "is_active": true,
+  "capabilities": ["imessage", "send", "receive"],
+  "health": {
+    "status": "at_risk",
+    "reasons": [
+      {
+        "code": "many_new_people",
+        "message": "This line sent many first messages to new people in a day. Apple can limit a line for this."
+      }
+    ],
+    "resting_since": null,
+    "checked_at": "2026-12-24T10:02:00.000Z"
+  },
+  "shared": false,
+  "counts": {
+    "last_active_hour": "2026-12-24T09:00:00+00:00",
+    "sent": 140,
+    "new_conversations": 60,
+    "sms_or_rcs": 12,
+    "failed": 3,
+    "delivery_receipts": 96,
+    "busiest_hour": 41
+  },
+  "limits": { "enforced": false, "new_conversations_daily_pace": 25 }
+}
+```
+
+| `health.status` | Meaning |
+|---|---|
+| `good` | Chert saw no problem on this line. |
+| `at_risk` | Chert saw a problem. `reasons` says which. |
+| `resting` | The line starts no new conversations now. Existing conversations keep working. See [Resting lines](/api/sending#resting-lines). |
+| `unknown` | There is not enough to judge the line. |
+
+The status says what Chert measured. Apple does not say how close a line is to a limit, so
+`good` is not a promise that the next message arrives.
+
+| `reasons[].code` | Meaning |
+|---|---|
+| `apple_limit` | Apple is limiting new conversations on this line. |
+| `new_conversations_paused` | The line is closed for new conversations. |
+| `not_reachable` | The last check could not reach the line. |
+| `not_signed_in` | The line is not signed in to iMessage. |
+| `number_not_used` | Messages leave from an email address and not from the number. |
+| `messages_failing`, `some_messages_failing` | Almost all, or many, messages failed. |
+| `new_people_not_reached`, `lookups_empty` | Apple does not find people on iMessage for this line. |
+| `limited_recently` | Apple limited the line in the last days. |
+| `many_new_people`, `many_messages` | The line sent more than a safe pace. |
+| `mostly_sms`, `sms_failing` | Messages go as SMS or RCS, or those fail. |
+| `few_receipts` | Fewer delivery receipts than usual. |
+| `shared_traffic` | Only on a line that more than one account uses: the messages of all accounts together put the line at risk. |
+| `not_enough_messages`, `not_measured` | Why the status is `unknown`. |
+
+New codes can come. Build on `code`, not on `message`.
+
+`counts` covers the 24 hours that end with `last_active_hour`, the last hour in which the line
+sent. It counts texts. Files, voice notes, bundles, carousels and locations are not counted, and a
+repeated request counts again. Not every message gets a delivery receipt. `counts` is `null` when it cannot be read, and on
+a line that more than one account uses (`shared: true`). It is also `null` in the first day after your account was made.
+Chert started to count on 28 December 2026, so for the first day after that the counts are lower than what the line sent.
+
+`limits.enforced` is `false`: no count stops a send. `new_conversations_daily_pace` is the number of new
+conversations that your account can start in a day (Pacific time) before you get a [`line_volume_high`](/api/sending#new-conversation-pace) warning.
+
+To hear of a change, subscribe to [`line.resting`, `line.resumed` and
+`line.volume_high`](/api/receiving-replies#line-resting-and-line-resumed). Do not poll this route more than
+once a minute.
+
+## See also
+
+- [Create a chat](/api/chats/create)
+- [Sending](/api/sending)
+- [Voice notes](/api/voice-notes)

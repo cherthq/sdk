@@ -1,0 +1,155 @@
+---
+title: "Typing and reactions on Free and Shared lines"
+description: "Show typing, add or remove the six standard reactions, and read reactions from people, with your project key."
+---
+
+Typing indicators and the six standard reactions work on every Shared number, with
+your ordinary project key. No messaging signing secret,
+provider identifier or manually configured conversation ID is required. Your
+allocation, verified recipient and routing access must remain valid.
+
+Use the same base URL and headers as the
+[project API](/facetime/authentication#project-keys):
+
+```http
+Authorization: Bearer ftk_...
+X-Chert-Project-Id: <your project UUID>
+Content-Type: application/json
+```
+
+They work in one-to-one iMessage chats, on ordinary texts. You can't react to a photo,
+a rich link, an inline reply or a text with an effect. Other emoji, group reactions, edits
+and read receipts are not available on Shared.
+
+## Check availability
+
+`POST /api/v1/shared-messages/capabilities` requires `facetime:read`.
+
+```bash
+curl -X POST https://app.chert.dev/api/v1/shared-messages/capabilities \
+  -H "Authorization: Bearer $CHERT_API_KEY" \
+  -H "X-Chert-Project-Id: $CHERT_PROJECT_ID" \
+  -H "Content-Type: application/json" \
+  -d '{"line_id":"30000000-0000-4000-8000-000000000001","recipient":"+12125550100"}'
+```
+
+The response includes `data.typing` and `data.reactions` booleans. A line
+that can't do one reports false with reason `not_qualified`. Check capabilities before starting
+automatic typing. A false value is not a request to create a separate account or
+supply another key.
+
+## Start and stop typing
+
+`POST /api/v1/shared-messages/typing` requires `facetime:write`.
+
+```json
+{
+  "line_id": "30000000-0000-4000-8000-000000000001",
+  "recipient": "+12125550100",
+  "state": "typing",
+  "typing_id": "40000000-0000-4000-8000-000000000001",
+  "sequence": 0
+}
+```
+
+Generate one `typing_id` UUID per response-processing session. Serialize requests
+and increase `sequence` (0 to 1000) for every refresh or stop. Stop with the same
+`typing_id`, a higher sequence and `state:"stopped"`. Do not revive a stopped
+session. Start a new session only for a genuinely new response.
+
+```json
+{
+  "data": {
+    "status": "accepted",
+    "state": "typing",
+    "typing_id": "40000000-0000-4000-8000-000000000001",
+    "sequence": 0
+  }
+}
+```
+
+HTTP 202 reports provider acceptance, not proof that the recipient saw dots.
+Typing uses an existing conversation; it never creates a chat. Bound the active
+lifetime, stop refreshing on errors, and stop when processing finishes or a reply
+is submitted. Typing failures should not block normal texting. A local timer or
+request cancellation cannot guarantee a remote stop after a process crash.
+
+## Add or remove a standard reaction
+
+`POST /api/v1/shared-messages/{messageId}/reactions` requires `facetime:write`.
+Use the public message UUID from your shared inbox or shared-send response. Chert
+resolves the provider target within your active assignment and recipient scope.
+
+```bash
+curl -X POST "https://app.chert.dev/api/v1/shared-messages/$MESSAGE_ID/reactions" \
+  -H "Authorization: Bearer $CHERT_API_KEY" \
+  -H "X-Chert-Project-Id: $CHERT_PROJECT_ID" \
+  -H "Content-Type: application/json" \
+  -H "Idempotency-Key: shared-like-add-001" \
+  -d '{"reaction":"like","action":"add"}'
+```
+
+| Field | Meaning |
+| --- | --- |
+| `line_id`, `recipient` | Optional, and only together: your shared-line UUID and the person's E.164 phone number. The message already names both, so you can react without knowing the number. If you send them, they must match the message |
+| `reaction` | `love`, `like`, `dislike`, `laugh`, `emphasize` or `question` |
+| `action` | Explicit `add` or `remove`; repeating an add does not mean remove |
+| `part_index` | Optional; defaults to `0`. Only part zero is supported |
+| `Idempotency-Key` | 8 to 200 characters identifying this intentional operation |
+
+Remove the reaction with the same target and reaction, `action:"remove"`, and a
+new key for that intentional removal. Keep the original key for retries of the
+same operation. A different payload with the same key is a conflict. Do not use
+a new key to retry an unconfirmed outcome.
+
+```json
+{
+  "data": {
+    "status": "accepted",
+    "message_id": "50000000-0000-4000-8000-000000000001",
+    "reaction": "like",
+    "action": "add",
+    "part_index": 0
+  }
+}
+```
+
+HTTP 202 means the provider acknowledged the operation. Missing or uncertain
+receipts return non-2xx; they do not authorize a blind resend. Unsupported
+transports or target parts fail explicitly rather than using another sender or
+message.
+
+A reaction costs no reply and no credit. It stops where a text stops: at your
+hourly text limit, at the hourly limit of the number, and on a free trial with no
+reply left. You can send 30 reactions a minute. Typing has its own limit of 60
+calls a minute. A photo or video cannot take a reaction and answers `422`.
+
+## Read reactions from people
+
+`GET /api/v1/shared-messages` also returns
+`data.reactions`: the newest 50 reactions that people put on your messages.
+
+```json
+{
+  "id": "60000000-0000-4000-8000-000000000001",
+  "message_id": "50000000-0000-4000-8000-000000000001",
+  "line_id": "30000000-0000-4000-8000-000000000001",
+  "masked_recipient": "•••0100",
+  "reaction": "love",
+  "action": "add",
+  "part_index": 0,
+  "created_at": "2026-12-28T10:00:00Z"
+}
+```
+
+`message_id` is a message in the same inbox. `action` is `add` or `remove`. Each entry
+is one event, so use the latest entry for a message as its current state. A reaction usually appears within two minutes.
+You get reactions only from people who are joined to your project now, on messages
+from after they joined. Group reactions, custom emoji and reactions to a location
+card are not reported.
+
+## Nomi
+
+A connected Nomi shows typing while it prepares a text, and stops when it is done or
+disconnects. You don't need to connect it again. A text that waits behind a call does
+not start typing. Nomi doesn't send reactions on its own.

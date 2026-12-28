@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 360" font-family="'General Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12" role="img" aria-labelledby="title-signature">
+  <title id="title-signature">Request signing: client builds HMAC-SHA256 signature, server verifies tenant, timestamp, and HMAC.</title>
+  <defs>
+    <marker id="sm" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#3a3a3a"/>
+    </marker>
+  </defs>
+  <rect x="0" y="0" width="1000" height="360" fill="#F7F5EF"/>
+  <text x="20" y="32" font-weight="600" font-size="14" fill="#3a3a3a">Request Signing</text>
+
+  <!-- Client side -->
+  <rect x="20" y="60" width="440" height="280" rx="10" fill="#EDF3FE" stroke="#1B5DCC" stroke-width="1.5"/>
+  <text x="40" y="86" font-weight="600" fill="#1B5DCC">Client</text>
+
+  <rect x="40" y="106" width="400" height="40" rx="6" fill="#FFFDF8" stroke="#1B5DCC"/>
+  <text x="240" y="131" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, monospace">ts = floor(now / 1000)</text>
+
+  <rect x="40" y="156" width="400" height="40" rx="6" fill="#FFFDF8" stroke="#1B5DCC"/>
+  <text x="240" y="181" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, monospace">body = JSON.stringify(payload)</text>
+
+  <rect x="40" y="206" width="400" height="50" rx="6" fill="#FFFDF8" stroke="#1B5DCC"/>
+  <text x="240" y="226" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, monospace">sig = HMAC-SHA256(secret,</text>
+  <text x="240" y="244" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, monospace">  ts + "." + body)</text>
+
+  <rect x="40" y="266" width="400" height="60" rx="6" fill="#F7F5EF" stroke="#1B5DCC"/>
+  <text x="240" y="288" text-anchor="middle" fill="#3a3a3a">x-chert-tenant: &lt;slug&gt;</text>
+  <text x="240" y="308" text-anchor="middle" fill="#3a3a3a">x-chert-signature: v1,&lt;ts&gt;,&lt;sig&gt;</text>
+
+  <!-- Wire -->
+  <line x1="460" y1="200" x2="540" y2="200" stroke="#E84A10" stroke-width="2" marker-end="url(#sm)"/>
+  <text x="500" y="190" text-anchor="middle" fill="#E84A10" font-size="11">HTTPS</text>
+
+  <!-- Server side -->
+  <rect x="540" y="60" width="440" height="280" rx="10" fill="#FFFDF8" stroke="#E84A10" stroke-width="1.8"/>
+  <text x="560" y="86" font-weight="600" fill="#E84A10">Chert API</text>
+
+  <rect x="560" y="106" width="400" height="40" rx="6" fill="#F7F5EF" stroke="#E84A10"/>
+  <text x="760" y="131" text-anchor="middle">1. Look up tenant by slug</text>
+
+  <rect x="560" y="156" width="400" height="40" rx="6" fill="#F7F5EF" stroke="#E84A10"/>
+  <text x="760" y="181" text-anchor="middle">2. Verify |now - ts| ≤ 300s</text>
+
+  <rect x="560" y="206" width="400" height="40" rx="6" fill="#F7F5EF" stroke="#E84A10"/>
+  <text x="760" y="231" text-anchor="middle">3. Recompute HMAC over raw bytes</text>
+
+  <rect x="560" y="256" width="400" height="40" rx="6" fill="#F7F5EF" stroke="#E84A10"/>
+  <text x="760" y="281" text-anchor="middle">4. timingSafeEqual(provided, expected)</text>
+
+  <rect x="560" y="306" width="400" height="24" rx="4" fill="#E84A10"/>
+  <text x="760" y="323" text-anchor="middle" fill="#FFFDF8" font-weight="600">accept · process</text>
+</svg>

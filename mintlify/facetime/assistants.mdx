@@ -1,0 +1,46 @@
+---
+title: "FaceTime Managed Assistants"
+sidebarTitle: "Managed Assistants"
+description: "Run a Chert-managed persona on a provisioned line."
+---
+
+For a Chert-managed conversation, configure an Assistant in the [FaceTime dashboard](https://app.chert.dev). Managed Assistants need a Dedicated line; Free and Shared lines take only calls that your own agent or the [Chert-hosted agent](#chert-hosted-agent-on-a-shared-line) handles. For your own agent, start with the [quickstart](/facetime/quickstart).
+
+<Note>
+“Chert-operated line” refers to the FaceTime infrastructure. “Chert-managed Assistant” refers to who runs the agent. If you bring your own coaching agent, it joins the [LiveKit room](/facetime/livekit) of each call, even though Chert operates the line.
+</Note>
+
+## Lifecycle
+
+1. Create or edit a draft with a name, system prompt, greeting, and avatar configuration.
+2. Publish an immutable version.
+3. Assign the Assistant to a line. The line resolves its active published version for a new call.
+
+<a id="inbound" />
+
+## Inbound calls
+
+The worker checks readiness, answers an eligible call, initializes the managed agent, and bridges media. Review the call record for status and terminal reason. Publishing a new version affects subsequent calls.
+
+<Note>
+Managed agents can present video where configured. Caller-camera input additionally requires capture on the line and a compatible agent vision pipeline; choosing FaceTime Video alone does not enable vision. See [Audio and video](/facetime/audio-video) for media selection.
+</Note>
+
+<a id="endpoints" />
+<a id="object" />
+
+## Configuration
+
+Use the dashboard to create, publish, and assign Assistants. Keep a BYOR line on `customer_decides` with no default Assistant: assigning a published Assistant can select the managed route instead.
+
+## Chert-hosted agent on a shared line
+
+`chert agent` runs a Chert-hosted voice agent from a one-sentence description. An
+owner or admin of a trial or Shared project can turn it on. No LiveKit project,
+model key or server of your own is needed. It is audio only. It turns off when the
+trial or the Shared plan ends. See `chert agent --help` for the options.
+
+This service differs from assigning a published Assistant to a dedicated line.
+A foreground `chert dev` connection can take over the shared line; stopping that
+connector is not the same as turning the hosted agent off. Use the hosted-agent
+status to see who currently holds the connection.

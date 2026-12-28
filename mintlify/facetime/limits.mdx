@@ -1,0 +1,79 @@
+---
+title: "Plan limits and readiness"
+sidebarTitle: "Limits and readiness"
+description: "Plan call capacity and verify the media you need."
+---
+
+import PlanLimits from '/snippets/plan-limits.mdx';
+
+## Plan limits
+
+<PlanLimits />
+
+- [Joined phones](/facetime/join-by-text) and **projects** count separately. “10 customers” describes projects sharing a number. Capacity is configured per line. It isn't a guarantee of ten slots or a limit of ten callers. Joining checks unrevoked routes on the project and line. Usage also checks distinct contacts across calls and messages.
+- Both incoming and outgoing texts use the hourly budgets. Other projects can exhaust the line budget before you hit yours. Group sends count [per recipient](/facetime/group-texting).
+- Check [Billing](https://app.chert.dev/billing) and `GET /api/v1/allowance` for actual access, promotions, minutes and expiry. The trial starts with a fixed balance and keeps its line even when idle. When less than five minutes remain, an owner or admin can use **Reset minutes** up to twice if `trial_reset_available` is true. A reset restores the minute allowance without extending the trial.
+- [Choose a line and API](/choose-line) for credential options and signup.
+
+<a id="guarantees" />
+
+## Capacity
+
+An ordinary line handles **one active call at a time**. A Dedicated number with linked lines can take up to `concurrent_call_capacity` calls at once, three at most. This is off by default. An owner or admin turns on **Concurrent calls** on the line's page in the [Chert app](https://app.chert.dev), or your backend sends `PATCH /api/v1/lines/{lineId}` with `{"concurrent_calls_enabled": true}` and a `facetime:write` key. Both fields appear only on a line that can do this. Any other line answers `409 concurrent_calls_unavailable`. Use a separate session per call. Multiple teams can share that line sequentially. For simultaneous demos, each call needs its own provisioned, ready line and an isolated agent session.
+
+| Provisioned, ready lines | Maximum simultaneous calls, if your agent has capacity |
+| --- | --- |
+| 1 | 1 |
+| 3 | Up to 3 |
+| N | Up to N |
+
+These are capacity examples, not a promise of how many lines are assigned to your project. Check your line count and FaceTime handles on the Lines page of the [Chert app](https://app.chert.dev) before you plan a demo window. Available concurrency can be lower when a line is busy, offline, or not ready, or when your LiveKit or model-provider limits are reached.
+
+## Plan a multi-team event
+
+1. Decide how many teams must demo simultaneously.
+2. Get that many ready lines through your plan (billing in the Chert app, or `chert plan`), or schedule sequential slots on fewer lines.
+3. Assign each team a handle and time slot. The outbound queue waits for a free slot.
+4. Use a separate agent session per active call. Chert makes a separate [LiveKit room](/facetime/livekit) for each call. With your own LiveKit project, make one room per call.
+5. Rehearse all planned simultaneous calls and confirm that each line becomes ready again after hangup.
+
+BYOR credentials and the `remote_participant_identity` can be chosen per accepted call, so the same line can serve different team agents at different times. Your webhook owns that selection; use your demo schedule or application context rather than relying on a caller hash as authenticated team identity.
+
+## Operational limits
+
+- **Inbound decisions:** respond within the configured decision deadline, five seconds by default. Missing or invalid decisions fail closed.
+- **Bridge tokens:** include valid integer `nbf` and `exp` claims with `exp - nbf` no greater than 7,200 seconds.
+- **LiveKit audio participants:** provide exactly one eligible agent participant with one unmuted published audio track. Silent auxiliary participants may be present. FaceTime group members are mixed into the bridge audio; they are not additional LiveKit publishers.
+- **Outbound idempotency:** use an `Idempotency-Key` of 8–200 characters. Reuse it when retrying the same creation request.
+- **Readiness:** an available line can still have an offline or unready worker. Inspect current worker readiness before testing.
+- **Video:** agent video and caller capture have independent requirements. Subscribe to caller video only when capture is enabled and available; handle mute or track removal. Audio-only calls do not include video.
+
+See [LiveKit](/facetime/livekit) for rooms, and [BYOR](/facetime/bring-your-own-room) for your own credentials and the media requirements.
+
+## Waitlists, queues, and group capacity
+
+A shared-slot **allocation waitlist** is separate from a queue for a **busy call**.
+`GET /api/v1/shared-waitlist` reports the project's current allocation position;
+a place in the waitlist is not an assigned line.
+
+For outbound calls on a busy shared line, `when_busy: "queue"` opts into waiting
+for up to two minutes. The default is `"fail"`. HTTP `202` with `queued: true`
+means waiting, not call allocation. Read `GET /api/v1/calls/queue/{queue_id}`;
+when its state becomes `ready`, repeat the original create request with the same
+idempotency key and valid call-scoped credentials. The turn lasts 20 seconds.
+`DELETE /api/v1/calls/queue/{queue_id}` cancels waiting. Handle expired, cancelled,
+and failed states without assuming a call was placed.
+
+[Group calling](/facetime/group-calls) is generally available on Free, Shared,
+and Dedicated lines. One group uses one line slot for the entire conversation.
+The API accepts up to 31 remote handles; this is an input limit, not a tested
+capacity guarantee.
+
+For Free and Shared, all recipients must be [joined](/facetime/join-by-text) to the
+project on that line. Every distinct recipient counts toward the project's
+[contact limit](#plan-limits) across FaceTime and messaging. Duration is counted once per
+group, and existing call allowances and trial/allocation deadlines still apply.
+Dedicated lines follow their configured recipient policy.
+
+Experimental busy incoming-attempt reporting does not create another slot or
+automatically add a second caller to the active group.

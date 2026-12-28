@@ -1,0 +1,27 @@
+---
+title: "Which line and API do I need?"
+sidebarTitle: "Choose a line and API"
+description: "Choose a number for a private beta, reminders or public signups."
+---
+
+import PlanLimits from '/snippets/plan-limits.mdx';
+
+[Joining](/facetime/join-by-text) tells Chert which project should get a phone's texts and FaceTime calls on a shared number. If a stranger should reach you with just “Hi”, choose Dedicated.
+
+<PlanLimits />
+
+See [Limits](/facetime/limits) for how Chert counts usage and project slots. For reminders on Shared, [keep the full destination number with consent](/api/shared-messages). An inbox entry alone doesn't give you the number.
+
+For each iMessage feature by plan, see [What works today](/api/what-works-today).
+
+## Start with your credentials
+
+- **New account** — [sign up and try the demo](/quickstart).
+- **Existing Shared project** — [choose that project](/facetime-cli/existing-project), then [invite a phone](/facetime/join-by-text).
+- **Dedicated with a signing secret** — follow the [Messaging API quickstart](/api/quickstart).
+- **Dedicated with a project key** — once your project has a linked iMessage account, use the [project headers](/facetime/authentication) with `https://app.chert.dev/api/v1/imessage` and the messaging path, for example `/chats`. A FaceTime assignment alone doesn't connect an iMessage account.
+- **Code for Linq or Sendblue already?** Keep it on Dedicated. [Change the base URL and the key](/api/switch-from-linq-or-sendblue).
+
+Testing with friends or a small beta? **Shared.**
+
+A public “text us” button, waitlist, or ad? **Dedicated.**

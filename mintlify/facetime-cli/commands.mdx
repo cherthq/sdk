@@ -1,0 +1,291 @@
+---
+title: "FaceTime CLI commands"
+sidebarTitle: "CLI commands"
+description: "Sign in, diagnose your connection, and put a named agent on your line."
+---
+
+For a first demo use [onboarding](/quickstart). For an [existing project](/facetime-cli/existing-project), use device login. You don't need LiveKit credentials: with the three `LIVEKIT_*` values empty, calls run in [Chert rooms](/facetime-cli/build-agent#choose-a-room). The credential options below are for [your own LiveKit project](/facetime/livekit#your-own-livekit).
+
+Common developer commands for **0.1.0-beta.22**. Use command-specific help for
+the full reference.
+Start with [Connect and test](/facetime-cli/quickstart) for the complete sequence.
+
+| Command | Purpose |
+| --- | --- |
+| `chert login` | Authorize this computer through your browser. |
+| `chert new my-agent` / `chert new my-agent --video` | Create a voice or video starter; add your model key and start it separately. |
+| `chert guide video` | Read the built-in video and avatar guide. |
+| `chert setup` | Optionally save a Chert project UUID and env-file path for use from anywhere. |
+| `chert doctor` | Check sign-in, line and LiveKit; add `--agent NAME` to test dispatch. |
+| `chert dev --agent NAME` | Connect your running named agent to the line until Ctrl+C. |
+| `chert whoami` | Confirm your account and project. |
+| `chert logout` | Revoke this computer's sign-in. Stop the connector first. |
+
+Use `chert --help` for short help, `chert dev --help` for one command,
+`chert --help --all` for advanced commands, and `chert --version` for your version.
+Developer commands support `--json` for machine-readable output.
+
+## Additional developer commands
+
+| Command | Purpose |
+| --- | --- |
+| `chert onboard` | Browser account setup, phone verification, demo, and agent setup. |
+| `chert plan` | Inspect plans and open project billing; does not purchase by itself. |
+| `chert agent on "Your agent description"` | Run Chert's hosted voice agent where the account is enabled. |
+| `chert agent status` / `chert agent off` | Inspect or stop that hosted agent. |
+| `chert livekit` | Not needed for calls: Chert rooms use no keys. It writes LiveKit keys from Chert to `.env.local` on paid Shared, only while Chert has some to give. |
+| `chert context` | Print integration guidance for a coding agent. `--write` saves it in the folder's `AGENTS.md`; `--check` tells you if it is out of date. |
+
+These commands exist in beta.22. Server access and current capacity still decide
+whether a requested service is available. Use command-specific `--help` before
+changing a connection, file, or plan. See [Personal-agent integration](/facetime-cli/personal-agent)
+for the distinction between CLI commands and SDK methods.
+
+## Credential loading
+
+This section is for your own LiveKit project. With all three values empty, there are
+no LiveKit credentials to load.
+
+Run `dev` and `doctor` from your agent folder. They automatically read
+`LIVEKIT_URL`, `LIVEKIT_API_KEY`, and `LIVEKIT_API_SECRET` from `.env.local` or
+`.env` and report which file they used. The Chert project comes from browser
+sign-in unless you explicitly select one or have saved setup.
+
+LiveKit values are selected in this order:
+
+1. Existing shell environment values take priority.
+2. `--env-file PATH` selects an explicit file, if supplied.
+3. Otherwise, an env-file path saved by `chert setup` is used.
+4. Otherwise, the CLI checks `.env.local`, then `.env`, in the current folder.
+
+Folder discovery stops at the first readable file that fills a missing LiveKit
+value. It does not combine both files, search parent folders, or override shell
+values. Explicit or saved file errors are reported rather than silently falling
+back to another file. The CLI also reads `AGENT_NAME` for agent-name discovery. Chert sign-in,
+endpoint overrides and model keys are not imported. Files are parsed as data,
+never executed as shell code.
+
+`--project UUID` overrides a saved project; otherwise the signed-in project is
+used when no project is saved. This does not grant access to another project.
+If old saved settings point to another project or folder, stop the connector and
+run `chert setup --clear` to use folder loading and your signed-in project.
+
+## chert login
+
+Sign this computer in to your Chert project.
+
+Opens your browser to approve this computer for one project. It then stays signed in for 30 days. In a terminal you choose with 1, 2, 3 or the arrow keys.
+
+```
+chert login
+chert login --device
+chert login --with-token < token.txt
+```
+
+| Flag | What it does |
+|---|---|
+| `--device` | Print the address and code instead of opening a browser, for a remote shell |
+| `--with-token` | Read a dashboard session token from standard input. It lasts about an hour |
+| `--backend ORIGIN` | Sign in to another Chert address, `https://HOST`. Without it, beta.22 signs in at `https://app.trychert.com`. The other guides use `https://app.chert.dev`. Both work, but a sign-in belongs to one address. |
+
+| Environment variable | What it does |
+|---|---|
+| `CHERT_HOME` | Where the sign-in and call state are kept (default ~/.chert) |
+| `CHERT_CONTROL_ORIGIN` | Another Chert address, the same as --backend |
+
+Examples:
+
+```
+$ chert login
+# Sign in with the browser
+$ chert login --device
+# On a server: open the printed address on any device
+```
+
+## chert new
+
+Create a new voice or video agent folder from the bundled starter:
+
+```bash
+chert new my-agent
+chert new my-video-agent --video
+```
+
+The command creates `.env.local` with an agent name; add your model key. Leave the
+LiveKit values empty, or fill in all three to use your own LiveKit project. `--agent NAME` sets that name; the default is the folder name. It refuses to overwrite a folder containing files. `--video`
+selects code that publishes a drawn face; it does not enable caller-camera
+input. See [Audio, video, and caller vision](/facetime-cli/video).
+
+## chert dev
+
+Put your agent on your line until you press Ctrl+C.
+
+Claims your project's FaceTime line, connects to your running agent, and answers inbound FaceTime Audio and Video calls with that agent, without a webhook. Start your agent first. Ctrl+C requests cleanup and line release; wait for confirmation.
+
+The caller chooses the call type. There is no `dev --video` flag. Configure
+your agent's publications and subscriptions as described in the
+[video guide](/facetime-cli/video); `--muse` is not a general video switch.
+
+```
+chert dev [--agent NAME] [flags]
+```
+
+| Flag | What it does |
+|---|---|
+| `--agent NAME` | Your agent's name: `AGENT_NAME` in the starter, or the dispatch name a LiveKit agent registers with. Defaults to AGENT_NAME from your environment or env file |
+| `--env-file PATH` | Read the LiveKit variables from this file |
+| `--project UUID` | The project to use when you belong to several |
+| `--until HH:MM` | Release the line at this time today, once no call is in progress |
+| `--minutes N` | Release the line after N minutes (1 to 240), once no call is in progress |
+| `--takeover` | Replace another session that holds the line |
+| `--force` | Take the line even when Chert says it can't take calls yet. Calls decline until it can |
+| `--no-prewarm` | With your own LiveKit: create the room when a call arrives instead of keeping one ready. Slower to answer |
+| `--muse` | Prepare one Muse session per run. Use only with a Muse-compatible agent; one prepared call per run |
+| `--backend ORIGIN` | Another Chert address, `https://HOST` |
+| `--relay-origin ORIGIN` | Another connector relay address, `https://HOST` |
+
+| Environment variable | What it does |
+|---|---|
+| `LIVEKIT_URL` | Your own LiveKit project address, wss://HOST. Empty for Chert rooms |
+| `LIVEKIT_API_KEY` | Your own LiveKit API key, the same one your agent uses. Empty for Chert rooms |
+| `LIVEKIT_API_SECRET` | Your own LiveKit API secret. It stays on this computer. Empty for Chert rooms |
+| `CHERT_HOME` | Where the sign-in and call state are kept (default ~/.chert) |
+| `CHERT_USER_ACCESS_TOKEN` | A credential to use instead of the saved sign-in, for scripts |
+| `CHERT_CONTROL_ORIGIN` | Another Chert address, the same as --backend |
+| `CHERT_RELAY_ORIGIN` | Another relay address, the same as --relay-origin |
+
+Examples:
+
+```
+$ chert dev --agent my-agent
+# Answer calls with the agent registered as my-agent
+$ chert dev --agent my-agent --env-file .env.local
+# Take your own LiveKit keys from a file
+```
+
+## chert doctor
+
+Check sign-in, LiveKit, the line and your agent.
+
+Runs each check chert dev depends on and says what to fix. With Chert rooms it says that no LiveKit keys are needed. With your own LiveKit, --agent also sends your agent a test job and times how long it takes to join.
+
+```
+chert doctor [--agent NAME] [flags]
+```
+
+| Flag | What it does |
+|---|---|
+| `--agent NAME` | Also check that this agent joins a test room. This runs a real agent job |
+| `--env-file PATH` | Read the LiveKit variables from this file |
+| `--project UUID` | The project to check when you belong to several |
+| `--backend ORIGIN` | Another Chert address, `https://HOST` |
+
+| Environment variable | What it does |
+|---|---|
+| `LIVEKIT_URL` | Your own LiveKit project address, wss://HOST. Empty for Chert rooms |
+| `LIVEKIT_API_KEY` | Your own LiveKit API key, the same one your agent uses. Empty for Chert rooms |
+| `LIVEKIT_API_SECRET` | Your own LiveKit API secret. It stays on this computer. Empty for Chert rooms |
+| `CHERT_HOME` | Where the sign-in and call state are kept (default ~/.chert) |
+| `CHERT_USER_ACCESS_TOKEN` | A credential to use instead of the saved sign-in, for scripts |
+| `CHERT_CONTROL_ORIGIN` | Another Chert address, the same as --backend |
+
+Examples:
+
+```
+$ chert doctor
+# Check sign-in, the project, the line and its availability
+$ chert doctor --agent my-agent
+# Check that the agent joins; this does not verify conversation audio
+```
+
+## chert whoami
+
+Show who is signed in, and to which project.
+
+Asks Chert, so it also tells you when a sign-in was revoked. Offline, it shows what is saved and says it could not confirm it.
+
+```
+chert whoami
+```
+
+This command has no flags of its own.
+
+| Environment variable | What it does |
+|---|---|
+| `CHERT_HOME` | Where the sign-in and call state are kept (default ~/.chert) |
+| `CHERT_USER_ACCESS_TOKEN` | A credential to use instead of the saved sign-in, for scripts |
+
+Examples:
+
+```
+$ chert whoami
+# Signed in as you@example.com · project Acme (admin).
+```
+
+## chert logout
+
+Sign out and revoke this computer.
+
+Removes the saved sign-in and revokes it at Chert, so it cannot be used again from anywhere.
+
+```
+chert logout
+```
+
+This command has no flags of its own.
+
+| Environment variable | What it does |
+|---|---|
+| `CHERT_HOME` | Where the sign-in and call state are kept (default ~/.chert) |
+
+Examples:
+
+```
+$ chert logout
+# Signed out. The credential was revoked at Chert.
+```
+
+## chert setup
+
+Optionally save a project and an env file as defaults for dev and doctor.
+
+Useful when running outside your agent folder. These defaults take priority over automatic folder loading. Only the project UUID and absolute file path are saved, never the keys. New users running from the agent folder can skip this command.
+
+```
+chert setup --env-file PATH --project UUID
+chert setup --clear
+```
+
+| Flag | What it does |
+|---|---|
+| `--env-file PATH` | Your agent's env file. It holds the three LiveKit variables if you use your own LiveKit project |
+| `--project UUID` | The project to use |
+| `--clear` | Remove the saved defaults. Sign-in is not changed |
+
+| Environment variable | What it does |
+|---|---|
+| `CHERT_HOME` | Where the sign-in and call state are kept (default ~/.chert) |
+
+Examples:
+
+```
+$ chert setup --env-file .env.local --project PROJECT_UUID
+# Save both
+$ chert setup --clear
+# Forget them
+```
+
+## Exit codes
+
+- `0` success
+- `1` internal
+- `2` usage
+- `3` not ready or not signed in
+- `4` state
+- `5` unsupported runtime
+- `6` network or server
+- `130` cancelled
+
+## Advanced commands
+
+The connector and enrollment commands (`init`, `check`, `byor`, `create-room`, `run`, `status`, `projects`, `lines`, `bindings`, `enroll`, `activate`, `drain`, `revoke`) are for operating a connector by hand. `chert dev` does all of that for you. Run `chert --help --all` to see them, and read [Advanced connector commands](/facetime-cli/advanced-commands).

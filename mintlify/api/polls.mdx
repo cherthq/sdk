@@ -1,0 +1,90 @@
+---
+title: "iMessage polls"
+sidebarTitle: "Polls"
+description: "Send a poll, get the votes, vote yourself and add an option."
+---
+
+<Note>**Support depends on the phone line.** On a line without polls, the call returns `422` with code `4099` and nothing is sent. Send a message first, then use its `chat_id`. Votes as events, your own vote, added options and closing need a line whose [`capabilities`](/api/phone-numbers) list `polls`.</Note>
+
+### Create a poll
+
+`POST /api/v1/polls`
+
+```bash
+curl -X POST https://console.chert.dev/api/v1/polls \
+  -H "Authorization: Bearer $CHERT_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "chat_id": "YOUR_CHAT_ID",
+    "title": "What would you like help with?",
+    "options": ["Getting started", "Finding people", "Something else"],
+    "idempotency_key": "onboarding-question-1"
+  }'
+```
+
+Use 2–12 distinct options (up to 100 characters each) and a title up to 256 characters. `idempotency_key` is required: reuse it for retries, and use a new key for each new poll. Include `x-chert-tenant` if your key requires it.
+
+On a line with `polls`, the title and the options must also fit in one message together: about 1,200 characters with 4 options and about 680 with 12, and fewer with emoji. A longer poll returns `400` and nothing is sent. The response there also has `status`: `sent` when the line confirms that the message left, or `accepted` when Messages has it and there is no confirmation yet.
+
+### Read answers
+
+`GET /api/v1/polls/{id}` — use the poll `id` returned by creation.
+
+Both endpoints return `id`, `chat_id`, `phone_line_id`, `message_guid`, `title`, `options` (`id`, `text`, `vote_count`), `votes` (`option_id`, `voter`), and `total_voters`. Repeating creation returns the original result; GET returns current votes, including changes and removals. Only your tenant's polls are accessible.
+
+Check GET periodically while you wait for an answer, or use the events below on a line with `polls`. A vote can hold more than one option. Rendering depends on the recipient's Messages version.
+
+### Get votes as events
+
+On a line with `polls`, a [webhook subscription](/api/webhook-subscriptions) that lists `poll.voted` or `poll.option_added` gets an event for each change. A subscription with no `events` does not get them.
+
+```json poll.voted
+{
+  "api_version": "v1",
+  "webhook_version": "2026-05-04",
+  "event_type": "poll.voted",
+  "event_id": "chert:poll:2f7d1c9a0b3e4f5a6c7d8e9f",
+  "created_at": "2026-12-24T10:05:01.000Z",
+  "trace_id": "...",
+  "partner_id": "<your-tenant-slug>",
+  "data": {
+    "chat": { "id": "17f6e9ed-...", "is_group": false, "handles": [], "owner_handle": { "handle": "+14155550100", "service": "imessage", "is_me": true } },
+    "sender_handle": { "handle": "+14155550123", "service": "imessage", "is_me": false },
+    "poll": {
+      "id": "0b6f7f0e-...",
+      "message_guid": "0D36042D-C551-4CB4-9BE7-853832D6F2FE",
+      "title": "What would you like help with?",
+      "options": [{ "id": "5A1C...", "text": "Getting started" }, { "id": "7C2E...", "text": "Finding people" }]
+    },
+    "vote": { "option_ids": ["7C2E..."], "voted_at": "2026-12-24T10:05:00.000Z" }
+  }
+}
+```
+
+- `data.vote.option_ids` holds **all** present choices of that person. Replace what you stored for the person; do not add to it. An empty list means that the person took the vote back.
+- `poll.option_added` has the same `chat`, `sender_handle` and `poll`, plus `data.added_options` (`id`, `text`) and `data.added_at`.
+- Your own votes and options are not sent back to you.
+
+When a contact sends **you** a poll, `message.received` holds the question and the options as text, and `data.message.poll` holds `id`, `title` and `options`. Use that `id` with the endpoints on this page.
+
+### Vote
+
+`POST /api/v1/polls/{id}/votes` with `{ "option_ids": ["7C2E..."], "idempotency_key": "my-vote-1" }`
+
+Votes as your line. `option_ids` are all of your choices and replace your earlier vote; `[]` takes it back. The response has `poll_id`, `message_guid`, `status`, `option_ids` and the `poll`.
+
+### Add an option
+
+`POST /api/v1/polls/{id}/options` with `{ "text": "Billing", "idempotency_key": "option-1" }`
+
+The response has `poll_id`, `message_guid`, `status`, the new `option` (`id`, `text`) and the `poll`. A poll has 12 options at most.
+
+### Close a poll
+
+`POST /api/v1/polls/{id}/close`
+
+Stops counting and returns the results of that moment with `closed_at`. GET then returns the same results, later votes give no event, and you can no longer vote or add an option. Messages has no closed poll: people still see it and can still tap an option, so tell them in the chat that the vote is over. On a line without `polls`, the call returns `501`.
+
+### Errors
+
+Invalid input returns `400`; an unknown chat or poll returns `404`; reusing a key with different content, a closed poll, or an option that is already there returns `409`. For retryable errors, retry with the **same** key: a poll, a vote or an option is never sent twice. When a `502` has `retryable: false`, the message did not go out; try again with a new key. See [Errors](/api/errors).

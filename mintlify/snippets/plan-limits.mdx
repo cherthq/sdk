@@ -1,0 +1,17 @@
+| | Free trial | Shared | Dedicated |
+|---|---|---|---|
+| Price | $0 for 24 hours by default | $25/month per project | $250/month per line |
+| Who can text the agent? | Joined phones | Joined phones | Anyone can iMessage the connected number |
+| Can the agent text first? | No. Reply within 24 hours of the phone's last inbound text on this project and line. Joining alone doesn't count. | Yes, including reminders, while the phone is joined. No recent text required. | Yes, without joining |
+| Phones across calls and messages | 100 per project | 100 per project | No Shared contact cap |
+| Messages in a rolling hour | 50 per project | 100 per project | No Shared hourly quota. Account or API rate limits can still apply. |
+| Shared number's combined hourly budget | 400 by default across projects | Same pool | Separate line |
+| FaceTime per project | 50 minutes for the trial before resets, up to 5 minutes per call | 50 minutes per UTC day, up to 5 minutes per call | Check your line's terms |
+| LiveKit for calls | [Included](/facetime/livekit) | [Included](/facetime/livekit) | [Included](/facetime/livekit), or your own |
+| Simultaneous calls | One across the line | One across the line | One by default. [Check capacity](/facetime/limits#capacity) for enabled numbers. |
+| Incoming texts | [Poll](/api/shared-messages) | [Poll](/api/shared-messages) | [Webhooks](/api/receiving-replies) on a linked account |
+| Reactions, typing and read receipts | No | No | [Yes](/api/what-works-today) |
+| Group chats a person adds the number to | Not visible to the agent | Not visible to the agent | Visible to the agent |
+| Messaging API base | `https://app.chert.dev/api/v1` | `https://app.chert.dev/api/v1` | `https://console.chert.dev/api/v1` for tenant credentials |
+| Credential | [Project key](/facetime/authentication) (`ftk_…`) and project ID | Same as Free | [Tenant signing secret](/api/authentication) for the console API |
+| Android / SMS | iMessage only | iMessage only | [Outbound SMS or RCS fallback](/api/sending#sms-fallback) on supported lines |

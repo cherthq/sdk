@@ -1,0 +1,1021 @@
+---
+title: "Receive iMessage replies"
+sidebarTitle: "Receiving replies"
+description: Webhook payload, signature verification, and retry semantics.
+icon: inbox
+---
+
+import NotAvailableYet from '/snippets/not-available-yet.mdx';
+
+<Note>
+**Dedicated with a linked messaging account.** This guide uses the console Messaging API and tenant credentials. Free and Shared projects [poll the Shared inbox](/api/shared-messages). See [Which line and API do I need?](/choose-line).
+</Note>
+
+When a lead replies from either a phone number or Apple ID email handle,
+Chert creates or matches the tenant-scoped chat and delivers a real-time
+`message.received` event to your webhook subscriptions. Events are durable,
+signed, and replayable.
+
+## Event types
+
+| Event type | When it fires | Main payload fields |
+|---|---|---|
+| `message.received` | A contact sends your line a message: text, media, or a voice memo. Seconds after it lands. | `data.chat`, `data.message.sender_handle`, `data.message.parts` |
+| `reaction.added` | A contact adds a tapback to a message. See [Reactions (tapbacks)](#reactions-tapbacks). | `data.chat`, `data.sender_handle`, `data.reaction` |
+| `reaction.removed` | A contact removes a tapback. | Same as `reaction.added` |
+| `message.edited` | A contact changes the text of a message. Only for a subscription that lists it. See [Edited and unsent messages](#edited-and-unsent-messages). | `data.chat`, `data.sender_handle`, `data.message.id`, `data.message.parts`, `data.message.edited_at` |
+| `message.unsent` | A contact takes a message back. Only for a subscription that lists it. | `data.chat`, `data.sender_handle`, `data.message.id`, `data.message.unsent_at` |
+| `poll.voted` | A contact votes on a poll, changes the vote or takes it back. Only for a subscription that lists it. See [polls](/api/polls#get-votes-as-events). | `data.chat`, `data.sender_handle`, `data.poll`, `data.vote.option_ids`, `data.vote.voted_at` |
+| `poll.option_added` | A contact adds an option to a poll. Only for a subscription that lists it. | `data.chat`, `data.sender_handle`, `data.poll`, `data.added_options`, `data.added_at` |
+| `message.read` | A contact read a message that you sent. Only for a subscription that lists it. See [Read and typing events](#read-and-typing-events). | `data.chat`, `data.message.id`, `data.message.recipient_handle`, `data.message.read_at` |
+| `typing.started`, `typing.stopped` | A contact starts or stops typing. Only for a subscription that lists them. | `data.chat`, `data.sender_handle`, `data.observed_at` |
+| `location.updated`, `location.sharing_ended` | A contact shares their live location with your line, or stops. Only for a subscription that lists it. See [Ask a person for their location](/api/location-requests#the-answer-of-the-person). | `data.chat`, `data.sender_handle`, `data.location` or `data.sharing` |
+| `group.participant_added`, `group.participant_removed`, `group.participant_left`, `group.name_changed`, `group.icon_changed` | A group changed. Only for a subscription that lists it. See [Group events](/api/group-chats/changes#events). | `data.chat`, `data.sender_handle`, `data.group_change` |
+| `message.sent` | Your line reports a message sent through Chert as sent. This does not confirm delivery. | `data.chat.id`, `data.message.id`, `data.message.parts`, `data.message.sent_at`, `data.message.delivered_at` |
+| `message.delivered` | Your line reports that a message reached the contact. Only some lines report this. | `data.chat.id`, `data.message.id`, `data.message.recipient_handle`, `data.message.delivered_at` |
+| `message.failed` | Your line reports that a message failed after Chert accepted the send, or a first message failed because Apple reports the number is not on iMessage (`error_code` `4004`). | `data.chat.id`, `data.message.id`, `data.message.recipient_handle`, `data.message.error_code`, `data.message.error_message` |
+| `line.resting` | Apple is limiting new conversations on one of your lines, so it rests from new conversations. Existing conversations keep working. At most once per line per day. | `line_id`, `data.line`, `data.available_phone_line_ids` |
+| `line.resumed` | A resting line takes new conversations again. At most once per line per day. | `line_id`, `data.line` |
+| `line.volume_high` | Your account started more than 25 new conversations on a line today. A warning; nothing is blocked. At most once per line per day. | `line_id`, `data.new_conversations_today`, `data.daily_pace`, `data.day` |
+| `lead_reply` | Legacy reply summary for older integrations. Prefer `message.received`. | `lead`, `convo_id`, `inbound_message` |
+
+Every delivery also names its type in the `X-Webhook-Event` header.
+
+Subscribe with `POST /api/v1/webhook-subscriptions`. Omit `events` to receive every type except the ones that say "Only for a subscription that lists it", or list each type you handle: a subscription receives only the types it lists.
+
+<img src="/api/diagrams/event-lifecycle.svg" alt="Event lifecycle" />
+
+## Configuring a webhook
+
+Two options:
+
+1. **Console**: open **Webhooks** in the console sidebar, add your endpoint URL, and choose the event types.
+2. **API**: create a subscription with `POST /api/v1/webhook-subscriptions`. See [Webhook subscriptions](/api/webhook-subscriptions).
+
+The webhook subscription secret is independent from your API `signing_secret` — rotate either without touching the other.
+
+If you cannot expose a public URL during development, use the [SSE stream](/api/events) or [dev inbox](/api/events#dev-inbox) instead.
+
+### Several API keys on one line
+
+When your account has several API keys that accept new contacts on the same
+line, a first-time texter goes to the one key with an active webhook
+subscription. If none of them, or more than one, has an active subscription,
+the new contact goes to the key that sent a message most recently. Put the
+webhook subscription on the key that should own new contacts. A contact who
+already has a chat stays with the key that owns that chat.
+
+## `message.received` envelope
+
+Real-time, fires immediately when an inbound iMessage lands.
+
+```json message.received
+{
+  "event_id": "chert:msg:7b7f4a1cc9d54809a1e4f1b2",
+  "timestamp": "2026-05-24T01:35:34.000Z",
+  "api_version": "v1",
+  "webhook_version": "2026-05-04",
+  "event_type": "message.received",
+  "trace_id": "...",
+  "partner_id": "<your-tenant-slug>",
+  "data": {
+    "chat": {
+      "id": "17f6e9ed-...",
+      "is_group": false,
+      "handles": [
+        { "handle": "+14155550100", "service": "imessage", "is_me": true },
+        { "handle": "+14155551234", "service": "imessage", "is_me": false }
+      ],
+      "owner_handle": { "handle": "+14155550100", "service": "imessage", "is_me": true }
+    },
+    "message": {
+      "id": "0D36042D-C551-4CB4-9BE7-853832D6F2FE",
+      "direction": "inbound",
+      "sender_handle": { "handle": "+14155551234", "service": "imessage", "is_me": false },
+      "parts": [
+        { "type": "text", "value": "Sure, what time?" },
+        {
+          "type": "media",
+          "attachment_id": "in_536f2fe3cafef93946d0bf9b4ac2e3ef",
+          "name": "photo.jpg",
+          "content_type": "image/jpeg",
+          "mime_type": "image/jpeg",
+          "size_bytes": 790394
+        }
+      ],
+      "sent_at": "2026-05-24T01:35:34.000Z",
+      "delivered_at": null,
+      "read_at": null,
+      "service": "imessage"
+    },
+    "crm_deep_link": "https://console.trychert.com/?lead=17f6e9ed-..."
+  }
+}
+```
+
+### Field map
+
+| You want | Path |
+|---|---|
+| Event type | `event_type` (also in the `X-Webhook-Event` header) |
+| Event identity and idempotency key | `event_id` (also in `X-Webhook-Event-Id`) |
+| Chat id (use with `/chats/{id}/...` endpoints) | `data.chat.id` |
+| Tenant slug | `partner_id` |
+| Sender phone or Apple ID email | `data.message.sender_handle.handle` |
+| Your line phone | `data.chat.owner_handle.handle` |
+| Chat handles / participants | `data.chat.handles` |
+| Inbound text | `data.message.parts.find(p => p.type === "text").value` |
+| Inbound attachment metadata | `data.message.parts.filter(p => p.type === "media")` |
+| Inbound attachment bytes | `GET /api/v1/attachments/{attachment_id}/content` |
+| Inbound message id — valid input to `/messages/{id}/react` | `data.message.id` |
+| The Apple Account behind the sender | `data.message.sender_account_id`. See [Sender account](#sender-account). |
+| Message that the person answered with an inline reply | `data.message.reply_to`. See [Inline replies](#inline-replies). |
+| Sender line | `data.chat.owner_handle.handle` |
+| Group flag | `data.chat.is_group` |
+
+> **Compat note.** Some legacy deliveries also include top-level `from`, `to`, `text`, `message_guid`, and `line_id` aliases. New integrations should prefer the `data.*` paths because they are richer and consistent across Chert-managed lines.
+
+### Inline replies
+
+When a person answers one message in the thread, `data.message` has `reply_to`:
+
+```json
+"reply_to": { "message_id": "5B1D7C02-6F1E-4B7A-9D55-2C6E0A9F4E10", "part_index": 0 }
+```
+
+`message_id` is the Apple message GUID of the message that they answered, as in
+`data.reaction.target_message_id`. `part_index` is the part of it, from 0. The field
+is absent when the message answers nothing, and on phone lines that do not report it.
+[List messages](/api/chats/list-messages) returns the same field.
+
+### Sender account
+
+Most Dedicated lines have this. On a line whose `capabilities` in [Phone numbers](/api/phone-numbers) list `sender_account`, an iMessage can carry `data.message.sender_account_id`:
+
+```json
+"sender_account_id": "acct_9b0e4c1d7a2f5386c04be19d72fa6035"
+```
+
+It is an id for the Apple Account behind the sender's address. Save it with the contact and compare it with the next message.
+
+- A different id for the same phone number means that Apple now links the number to another account, for example because the number has a new owner. Treat it as a reason to check who you talk to, not as proof.
+- The same id on a phone number and on an email address means one Apple Account.
+- The id belongs to your API key. Another customer gets a different id for the same person.
+- It does not say which device sent the message.
+- The field is absent when Apple gives no value for the address, and on SMS. An absent field is not a change.
+
+### Receiving images and attachments
+
+Inbound media is handled by the Chert API layer automatically. When a lead
+sends an image, recording, or file, `data.message.parts[]` carries an
+attachment part. A fetchable part includes `attachment_id`; `name`,
+`mime_type`, and `size_bytes` are metadata hints and may be absent or generic.
+Fetch the bytes with the same tenant auth you use for other API calls:
+
+```bash
+ATTACHMENT_ID="in_536f2fe3cafef93946d0bf9b4ac2e3ef"
+
+curl "https://console.chert.dev/api/v1/attachments/$ATTACHMENT_ID/content" \
+  -H "Authorization: Bearer $SECRET" \
+  -H "x-chert-tenant: $SLUG" \
+  --output photo.jpg
+```
+
+The attachment id is tenant-scoped. If an inbound contains both text and media, keep the array order from `data.message.parts[]` when reconstructing the message.
+
+### Receiving inbound voice memos
+
+There is no separate inbound voice-note endpoint. An Apple voice memo arrives
+through the normal `message.received` workflow and is retrieved through the
+same authenticated attachment-content route as other inbound media.
+
+The following representative event reflects a verified case where the event
+contained a generic MIME type and no filename:
+
+```json message.received voice memo
+{
+  "api_version": "v1",
+  "webhook_version": "2026-05-04",
+  "event_type": "message.received",
+  "event_id": "EVENT_ID",
+  "timestamp": "2026-08-25T14:30:00.000Z",
+  "trace_id": "TRACE_ID",
+  "partner_id": "TENANT_SLUG",
+  "data": {
+    "chat": {
+      "id": "CHAT_ID",
+      "is_group": false,
+      "handles": [
+        { "handle": "PHONE_LINE_HANDLE", "service": "imessage", "is_me": true },
+        { "handle": "SENDER_HANDLE", "service": "imessage", "is_me": false }
+      ],
+      "owner_handle": {
+        "handle": "PHONE_LINE_HANDLE",
+        "service": "imessage",
+        "is_me": true
+      }
+    },
+    "message": {
+      "id": "MESSAGE_ID",
+      "direction": "inbound",
+      "sender_handle": {
+        "handle": "SENDER_HANDLE",
+        "service": "imessage",
+        "is_me": false
+      },
+      "parts": [
+        {
+          "type": "media",
+          "attachment_id": "ATTACHMENT_ID",
+          "mime_type": "application/octet-stream"
+        }
+      ],
+      "sent_at": "2026-08-25T14:29:58.000Z",
+      "delivered_at": null,
+      "read_at": null,
+      "service": "imessage"
+    },
+    "crm_deep_link": null
+  }
+}
+```
+
+<Note>
+The event may describe an inbound recording as `media` or another
+attachment-like part. Chert does not currently expose a universal provenance
+flag that proves an audio attachment originated from Apple's native voice
+memo UI. Use `attachment_id` to retrieve it, then inspect the response and
+bytes.
+</Note>
+
+#### Download with cURL
+
+Bearer or HMAC authentication is required. For multi-tenant accounts, include
+`x-chert-tenant`; default single-tenant bearer requests may omit it.
+
+```bash
+: "${CHERT_ATTACHMENT_ID:?Set CHERT_ATTACHMENT_ID}"
+
+curl --fail-with-body --silent --show-error \
+  --remote-header-name --remote-name \
+  "https://console.chert.dev/api/v1/attachments/$CHERT_ATTACHMENT_ID/content" \
+  -H "Authorization: Bearer $CHERT_SIGNING_SECRET" \
+  -H "x-chert-tenant: $CHERT_TENANT_SLUG"
+```
+
+`--remote-header-name` tells cURL to use the filename from
+`Content-Disposition`. In the verified case, the response included headers
+equivalent to:
+
+```http
+Content-Type: application/octet-stream
+Content-Disposition: attachment; filename="Audio_Message.caf"
+```
+
+The generic `Content-Type` did not make the audio invalid. The downloaded
+bytes were a playable CAF container with Opus audio.
+
+#### Download with TypeScript
+
+```ts
+import { writeFile } from "node:fs/promises"
+import { basename } from "node:path"
+
+const secret = process.env.CHERT_SIGNING_SECRET
+const attachmentId = process.env.CHERT_ATTACHMENT_ID
+if (!secret || !attachmentId) {
+  throw new Error("CHERT_SIGNING_SECRET and CHERT_ATTACHMENT_ID are required")
+}
+
+const headers: Record<string, string> = {
+  Authorization: `Bearer ${secret}`,
+}
+if (process.env.CHERT_TENANT_SLUG) {
+  headers["x-chert-tenant"] = process.env.CHERT_TENANT_SLUG
+}
+
+const response = await fetch(
+  `https://console.chert.dev/api/v1/attachments/${encodeURIComponent(attachmentId)}/content`,
+  { headers },
+)
+if (!response.ok) {
+  throw new Error(`Attachment download failed with HTTP ${response.status}`)
+}
+
+const disposition = response.headers.get("content-disposition") ?? ""
+const match = /filename="?([^";]+)"?/i.exec(disposition)
+const filename = basename(match?.[1] ?? "inbound-voice-note.bin")
+const bytes = Buffer.from(await response.arrayBuffer())
+await writeFile(filename, bytes)
+
+console.log({
+  filename,
+  contentType: response.headers.get("content-type"),
+  sizeBytes: bytes.byteLength,
+})
+```
+
+#### Download with Python
+
+```python
+import os
+import re
+from pathlib import Path
+
+import requests
+
+secret = os.environ["CHERT_SIGNING_SECRET"]
+attachment_id = os.environ["CHERT_ATTACHMENT_ID"]
+headers = {"Authorization": f"Bearer {secret}"}
+if os.environ.get("CHERT_TENANT_SLUG"):
+    headers["x-chert-tenant"] = os.environ["CHERT_TENANT_SLUG"]
+
+response = requests.get(
+    f"https://console.chert.dev/api/v1/attachments/{attachment_id}/content",
+    headers=headers,
+    timeout=60,
+)
+response.raise_for_status()
+
+disposition = response.headers.get("Content-Disposition", "")
+match = re.search(r'filename="?([^";]+)"?', disposition, re.IGNORECASE)
+filename = Path(match.group(1) if match else "inbound-voice-note.bin").name
+Path(filename).write_bytes(response.content)
+
+print({
+    "filename": filename,
+    "content_type": response.headers.get("Content-Type"),
+    "size_bytes": len(response.content),
+})
+```
+
+#### Inspect and convert the audio
+
+Inspect the file signature and stream metadata instead of trusting only the
+webhook MIME type:
+
+```bash
+file Audio_Message.caf
+
+ffprobe -v error \
+  -show_entries format=format_name,duration,bit_rate:stream=codec_name,sample_rate,channels \
+  -of default=noprint_wrappers=1 \
+  Audio_Message.caf
+```
+
+One verified sample was Apple CAF/Core Audio Format (`caff`) containing mono
+Opus audio, approximately four seconds long at about 32 kbps. Apple inspection
+reported 24 kHz Opus while FFmpeg exposed the decoded stream at 48 kHz. Do not
+assume every Apple device or OS version produces this exact combination.
+
+Convert CAF/Opus to a mono 16 kHz WAV for tools that do not accept the original
+container or codec:
+
+```bash
+ffmpeg -i Audio_Message.caf -ac 1 -ar 16000 voice-note.wav
+```
+
+Chert preserves the downloaded recording; it does not automatically convert
+inbound audio to MP3 or WAV. No transcript field is currently returned, and
+Chert does not perform automatic speech-to-text or semantic interpretation.
+Applications that need a transcript must send the downloaded audio to their
+chosen speech-to-text system.
+
+### Replying
+
+Two working paths. Pick by what you need:
+
+```bash
+# Plain reply — phone-addressed, no chat-id lookup needed
+curl -X POST https://console.chert.dev/api/v1/send \
+  -H "Authorization: Bearer $SECRET" -H "x-chert-tenant: $SLUG" \
+  -H "Content-Type: application/json" \
+  -d '{ "phone": "+14155551234", "body": "Yes, works for me" }'
+
+# Chat-addressed reply — required for media parts, typing indicators, and contact cards
+curl -X POST https://console.chert.dev/api/v1/chats/$CHAT_ID/messages \
+  -H "Authorization: Bearer $SECRET" -H "x-chert-tenant: $SLUG" \
+  -H "Content-Type: application/json" \
+  -d '{ "message": { "parts": [{ "type": "text", "value": "Yes, works for me" }] } }'
+
+```
+
+`$CHAT_ID` is `data.chat.id` from the webhook. `$MESSAGE_GUID` is `message_guid` (or `data.message.id`) and can be used for tapbacks with `/messages/{id}/react`. Use a normal chat follow-up for replies.
+
+## `message.sent` envelope
+
+Fires once for each message sent through Chert, when your line reports it
+sent. `data.message.id` is the message id from the send response; pass it to
+`GET /api/v1/messages/{id}` for later status. `delivered_at` is set only when
+delivery was already known, so this event does not confirm delivery.
+
+```json message.sent
+{
+  "event": "message.sent",
+  "event_id": "chert:sent:46eb1003c8b54b7ea8f1c2b03e9a7d12",
+  "api_version": "v1",
+  "webhook_version": "2026-05-04",
+  "event_type": "message.sent",
+  "partner_id": "<your-tenant-slug>",
+  "data": {
+    "chat": {
+      "id": "17f6e9ed-...",
+      "owner_handle": { "handle": "+14155550100", "service": "imessage", "is_me": true }
+    },
+    "message": {
+      "id": "46eb1003c8b54b7ea8f1c2b03e9a7d12",
+      "direction": "outbound",
+      "sender_handle": { "handle": "+14155550100", "service": "imessage", "is_me": true },
+      "parts": [{ "type": "text", "value": "How about 3pm PT?" }],
+      "sent_at": "2026-11-17T10:00:00.000Z",
+      "delivered_at": null,
+      "read_at": null,
+      "service": "imessage"
+    }
+  },
+  "from": "+14155550100",
+  "to": "+14155550123",
+  "text": "How about 3pm PT?",
+  "line_id": "<line id>",
+  "timestamp": "2026-11-17T10:00:00.000Z",
+  "message_guid": "46eb1003c8b54b7ea8f1c2b03e9a7d12",
+  "transport": "chert"
+}
+```
+
+The top-level `from`, `to`, `text`, `line_id`, `timestamp` and `message_guid`
+fields are legacy aliases. For a group message, `to` lists the recipients
+separated by commas. Subscriptions on version `2026-11-16` do not receive
+`transport`.
+
+## `message.failed` envelope
+
+Fires when your line reports that a message failed after Chert accepted the
+send. `data.message.id` is the same message id, and
+`GET /api/v1/messages/{id}` records the failure. Not every failure produces this
+event: a send that fails before it leaves your line returns an error to the send
+request, and some lines report a failure only through
+`GET /api/v1/messages/{id}`. Check the message status before you send again.
+Every `4004` produces this event with `error_code` `4004`, also when
+`/api/v1/send` already answered `4004`. A late failure counts as `4004` only for
+a message that started the conversation, or a chat the line reports was never
+delivered; other late failures keep the line's own code.
+
+```json message.failed
+{
+  "event": "message.failed",
+  "event_id": "<event id>",
+  "api_version": "v1",
+  "webhook_version": "2026-05-04",
+  "event_type": "message.failed",
+  "partner_id": "<your-tenant-slug>",
+  "data": {
+    "chat": {
+      "id": "17f6e9ed-...",
+      "owner_handle": { "handle": "+14155550100", "service": "imessage", "is_me": true }
+    },
+    "message": {
+      "id": "46eb1003c8b54b7ea8f1c2b03e9a7d12",
+      "direction": "outbound",
+      "recipient_handle": { "handle": "+14155550123", "service": "imessage", "is_me": false },
+      "text": "How about 3pm PT?",
+      "sent_at": "2026-11-17T10:00:05.000Z",
+      "service": "imessage",
+      "status": "failed",
+      "error_code": null,
+      "error_message": "message delivery failed",
+      "retryable": false
+    }
+  },
+  "from": "+14155550100",
+  "to": "+14155550123",
+  "text": "How about 3pm PT?",
+  "line_id": "<line id>",
+  "timestamp": "2026-11-17T10:00:05.000Z",
+  "message_guid": "46eb1003c8b54b7ea8f1c2b03e9a7d12"
+}
+```
+
+| Field | Notes |
+|---|---|
+| `data.chat` | `null` when the message has no chat. |
+| `data.message.sent_at` | When the line reported the failure. |
+| `data.message.channel` | Present only when the line sent the message as `sms` or `rcs` ([SMS fallback](/api/sending#sms-fallback)); `data.message.service` is then the same value. |
+| `data.message.error_code` | A number reported by the line, or `null`. `4004`: Apple reports the number cannot receive iMessage (first message, or a chat never delivered); `retryable` is `false`. See [Numbers not on iMessage](/api/not-on-imessage). |
+| `data.message.error_message` | Starts with `message delivery failed`. When `error_code` is `4102` or `4103`, delivery is uncertain: the message may have arrived, so check the conversation before you send again. |
+
+## `line.resting` and `line.resumed`
+
+`line.resting` fires when Apple starts limiting new conversations on one of your
+lines. Chert rests the line from new conversations: a first message that names
+it gets code [`4005`](/api/sending#resting-lines), and Chert picks other lines
+for first messages that name none. Existing conversations keep working.
+`line.resumed` fires when the line takes new conversations again. Each fires
+for every API key on the line's account, at most once per line per day (the
+`event_id` ends with the day), with an email if an email is set on the account. A `line.resting` with
+`data.line.first_messages_still_sent: true` means no other line could take a
+first message, so it went out from the resting line anyway.
+
+```json line.resting
+{
+  "event": "line.resting",
+  "event_id": "chert:line.resting:2a4b6c8d-0e1f-4a3b-8c5d-7e9f1a2b3c4d:2026-12-18",
+  "api_version": "v1",
+  "webhook_version": "2026-05-04",
+  "event_type": "line.resting",
+  "partner_id": "<your-tenant-slug>",
+  "line_id": "2a4b6c8d-0e1f-4a3b-8c5d-7e9f1a2b3c4d",
+  "timestamp": "2026-12-18T09:00:00.000Z",
+  "data": {
+    "line": {
+      "id": "2a4b6c8d-0e1f-4a3b-8c5d-7e9f1a2b3c4d",
+      "phone_number": "+14155550100",
+      "takes_new_conversations": false,
+      "reason": "Apple is limiting new conversations on this line",
+      "resting_since": "2026-12-18T09:00:00.000Z"
+    },
+    "available_phone_line_ids": ["7c1e5a2b-9d3f-4e6a-8b1c-2d4e6f8a0b1c"]
+  }
+}
+```
+
+```json line.resumed
+{
+  "event": "line.resumed",
+  "event_id": "chert:line.resumed:2a4b6c8d-0e1f-4a3b-8c5d-7e9f1a2b3c4d:2026-12-18",
+  "api_version": "v1",
+  "webhook_version": "2026-05-04",
+  "event_type": "line.resumed",
+  "partner_id": "<your-tenant-slug>",
+  "line_id": "2a4b6c8d-0e1f-4a3b-8c5d-7e9f1a2b3c4d",
+  "timestamp": "2026-12-18T15:20:00.000Z",
+  "data": {
+    "line": {
+      "id": "2a4b6c8d-0e1f-4a3b-8c5d-7e9f1a2b3c4d",
+      "phone_number": "+14155550100",
+      "takes_new_conversations": true,
+      "resting_since": "2026-12-18T09:00:00.000Z",
+      "resumed_at": "2026-12-18T15:20:00.000Z",
+      "resume_reason": "ok_verdicts"
+    }
+  }
+}
+```
+
+| Field | Notes |
+|---|---|
+| `data.line.resting_since` | When the rest began. The `line.resting` and `line.resumed` of one rest carry the same value. |
+| `data.available_phone_line_ids` | Your lines that took new conversations when the line rested. Can be empty. |
+| `data.line.resume_reason` | `ok_verdicts`: Apple answers normally again. `probation`: no new sign of the limit for 6 hours; the line rests again if the limit returns. |
+
+## `line.volume_high`
+
+Fires when your account has started more than 25 new conversations on one line
+today (Pacific time), at most once per line per day. It is a warning: sends
+are never blocked. Spread first messages across lines or days.
+
+```json line.volume_high
+{
+  "event": "line.volume_high",
+  "event_id": "chert:line.volume_high:2a4b6c8d-0e1f-4a3b-8c5d-7e9f1a2b3c4d:2026-12-18",
+  "api_version": "v1",
+  "webhook_version": "2026-05-04",
+  "event_type": "line.volume_high",
+  "partner_id": "<your-tenant-slug>",
+  "line_id": "2a4b6c8d-0e1f-4a3b-8c5d-7e9f1a2b3c4d",
+  "timestamp": "2026-12-18T20:00:00.000Z",
+  "data": {
+    "line": { "id": "2a4b6c8d-0e1f-4a3b-8c5d-7e9f1a2b3c4d", "phone_number": "+14155550100" },
+    "new_conversations_today": 26,
+    "daily_pace": 25,
+    "day": "2026-12-18"
+  }
+}
+```
+
+## Reactions (tapbacks)
+
+When a contact adds or removes a tapback on a message in one of your chats,
+Chert delivers `reaction.added` or `reaction.removed`. Tapbacks your line sends
+with `POST /api/v1/messages/{id}/react` are not delivered back to you.
+
+```json reaction.added
+{
+  "api_version": "v1",
+  "webhook_version": "2026-05-04",
+  "event_type": "reaction.added",
+  "event_id": "chert:react:5c0e1f2a9b8d7c6e5f4a3b2c",
+  "created_at": "2026-11-17T10:05:00.000Z",
+  "trace_id": "...",
+  "partner_id": "<your-tenant-slug>",
+  "data": {
+    "chat": {
+      "id": "17f6e9ed-...",
+      "is_group": false,
+      "handles": [
+        { "handle": "+14155550100", "service": "imessage", "is_me": true },
+        { "handle": "+14155550123", "service": "imessage", "is_me": false }
+      ],
+      "owner_handle": { "handle": "+14155550100", "service": "imessage", "is_me": true }
+    },
+    "sender_handle": { "handle": "+14155550123", "service": "imessage", "is_me": false },
+    "reaction": {
+      "id": "9A1C5E77-2B3D-4F60-8E19-0C4D2A7B6E31",
+      "target_message_id": "0D36042D-C551-4CB4-9BE7-853832D6F2FE",
+      "reaction": { "kind": "love" },
+      "applied_at": "2026-11-17T10:05:00.000Z",
+      "service": "imessage"
+    },
+    "crm_deep_link": "https://console.trychert.com/?lead=17f6e9ed-..."
+  }
+}
+```
+
+| You want | Path |
+|---|---|
+| Added or removed | `event_type` (`reaction.added` or `reaction.removed`) |
+| Chat the tapback belongs to | `data.chat.id` |
+| Group flag | `data.chat.is_group` |
+| Person who reacted | `data.sender_handle.handle` |
+| Reaction kind | `data.reaction.reaction.kind`: `love`, `like`, `dislike`, `laugh`, `emphasize`, `question`, `emoji`, `sticker`, or `unknown` |
+| Custom emoji | `data.reaction.reaction.emoji` when `kind` is `emoji`. See [Custom emoji reactions](#custom-emoji-reactions). |
+| Sticker picture | `data.reaction.sticker` when `kind` is `sticker`. See [Stickers](#stickers). |
+| Message that was reacted to | `data.reaction.target_message_id`, the Apple message GUID. For an inbound message it equals `data.message.id` from that message's `message.received` event. |
+
+A tapback in a group chat arrives on the group chat: `data.chat.id` is the
+group's chat id, `data.chat.is_group` is `true`, `data.chat.handles` lists the
+group's members, and `data.sender_handle` is the member who reacted. Do not
+look the sender up as a direct chat.
+
+A tapback is not a reply. Most agents record it and do not answer it. Reaction
+events do not count as a reply for the [follow-up limit](/api/chats/send-message).
+
+## Stickers
+
+A person can put a sticker on a message, or send it on its own.
+
+A sticker reaction is a `reaction.added` event with `kind` `sticker` and the picture:
+
+```json
+{
+  "id": "9A1C5E77-2B3D-4F60-8E19-0C4D2A7B6E31",
+  "target_message_id": "0D36042D-C551-4CB4-9BE7-853832D6F2FE",
+  "target_part_index": 0,
+  "reaction": { "kind": "sticker" },
+  "sticker": { "attachment_id": "att_...", "name": "sticker.heic", "content_type": "image/heic", "size_bytes": 48213 },
+  "applied_at": "2026-12-23T10:05:00.000Z",
+  "service": "imessage"
+}
+```
+
+`sticker` is left out when the line did not have the file yet, and in `reaction.removed`.
+
+A sticker that the person sent on its own, or dragged onto a bubble, is a `message.received` event.
+Its media part has `sticker: true`. When it was dragged onto a bubble, `placed_on` names that message:
+
+```json
+{ "type": "media", "attachment_id": "att_...", "sticker": true, "placed_on": { "message_id": "0D36042D-C551-4CB4-9BE7-853832D6F2FE", "part_index": 0 } }
+```
+
+Get the file with its `attachment_id` as for every [attachment](/api/attachments). The details
+depend on the phone line: an older line gives `kind` `sticker` without the picture.
+
+## Edited and unsent messages
+
+`message.edited` and `message.unsent` tell you that a contact changed or took back a
+message. Chert sends and stores them only when a subscription lists them by name. A
+subscription with no `events` does not get them. Support depends on the phone line.
+
+```json message.edited
+{
+  "api_version": "v1",
+  "webhook_version": "2026-05-04",
+  "event_type": "message.edited",
+  "event_id": "chert:change:2f7d1c9a0b3e4f5a6c7d8e9f",
+  "created_at": "2026-12-23T10:05:00.000Z",
+  "trace_id": "...",
+  "partner_id": "<your-tenant-slug>",
+  "data": {
+    "chat": { "id": "17f6e9ed-...", "is_group": false, "handles": [], "owner_handle": { "handle": "+14155550100", "service": "imessage", "is_me": true } },
+    "sender_handle": { "handle": "+14155550123", "service": "imessage", "is_me": false },
+    "message": {
+      "id": "0D36042D-C551-4CB4-9BE7-853832D6F2FE",
+      "direction": "inbound",
+      "parts": [{ "type": "text", "value": "Let's say six." }],
+      "edited_at": "2026-12-23T10:05:00.000Z",
+      "service": "imessage"
+    },
+    "crm_deep_link": "https://console.trychert.com/?lead=17f6e9ed-..."
+  }
+}
+```
+
+- `data.message.id` equals `data.message.id` of the first `message.received` event.
+- Each edit is an event of its own. `parts` holds the new text.
+- A person can take back one part of a message, for example the text next to a photo. When text is left, you get `message.edited` with that text. When only a photo is left, there is no event.
+- `message.unsent` has `unsent_at` and no text, because the person took the text back.
+- Edits that you make with [`POST /api/v1/messages/{id}/edit`](/api/messages/edit) are not sent back to you.
+- [List messages](/api/chats/list-messages) keeps the text as it first arrived.
+
+## Read and typing events
+
+<NotAvailableYet />
+
+`message.read`, `typing.started` and `typing.stopped` need two things: a subscription
+that lists them by name, and a line whose [`capabilities`](/api/phone-numbers) lists
+`read_events` or `typing_events`. A new or changed subscription takes up to a minute to
+apply to `message.read`, and up to six minutes to apply to typing.
+
+### message.read
+
+```json message.read
+{
+  "api_version": "v1",
+  "webhook_version": "2026-05-04",
+  "event_type": "message.read",
+  "event_id": "<stable id of this event>",
+  "partner_id": "<your-tenant-slug>",
+  "line_id": "8d0f6f0e-...",
+  "data": {
+    "chat": { "id": "17f6e9ed-...", "owner_handle": { "handle": "+14155550100", "service": "imessage", "is_me": true } },
+    "message": {
+      "id": "4b0c7a1e-...",
+      "direction": "outbound",
+      "recipient_handle": { "handle": "+14155550123", "service": "imessage", "is_me": false },
+      "read_at": "2026-12-24T10:05:00.000Z",
+      "service": "imessage"
+    }
+  }
+}
+```
+
+- `data.message.id` is the `message_id` that the send returned.
+- You get it only when the contact has read receipts on. No event does not mean that the
+  message was not read.
+- One-to-one chats only. A group gives no read event.
+- A failed delivery is tried again, like every stored event.
+
+### typing.started and typing.stopped
+
+```json typing.started
+{
+  "api_version": "v1",
+  "webhook_version": "2026-05-04",
+  "event_type": "typing.started",
+  "event_id": "<stable id of this event>",
+  "partner_id": "<your-tenant-slug>",
+  "line_id": "8d0f6f0e-...",
+  "from": "+14155550123",
+  "to": "+14155550100",
+  "data": {
+    "chat": { "id": "17f6e9ed-...", "owner_handle": { "handle": "+14155550100", "service": "imessage", "is_me": true } },
+    "sender_handle": { "handle": "+14155550123", "service": "imessage", "is_me": false },
+    "observed_at": "2026-12-24T10:05:00.000Z"
+  }
+}
+```
+
+Use these events for something that lasts a moment, for example to let your agent wait
+until the person is done. Do not build a record on them:
+
+- Chert sends each event once, does not store it and does not try it again. It drops an
+  event that is more than five seconds old. Answer in less than three seconds.
+- `typing.stopped` comes when the person stops, when the message arrives, or 90 seconds
+  after the last sign of typing. A stop can be lost, so treat a person as not typing when
+  90 seconds pass, or when `message.received` arrives.
+- Events can arrive out of order. Compare `data.observed_at`.
+- At most one `typing.started` for each person in five seconds.
+- You get them only for a contact who already has a chat with you on that line, in
+  one-to-one iMessage chats.
+- When your endpoint fails five times in a row, typing events stop for a minute. Your
+  other events are not affected.
+
+## Headers
+
+These headers are sent by Chert **to your webhook endpoint** during event delivery. Do not send `x-chert-tenant` in your webhook receiver — that header is only for requests your application makes **to Chert APIs**.
+
+### Recommended webhook delivery headers
+
+| Header | Format | Description |
+|---|---|---|
+| `X-Webhook-Event` | string | Event type, e.g. `message.received`. |
+| `X-Webhook-Event-Id` | string | Stable identifier. Use as a dedup key. |
+| `X-Webhook-Timestamp` | unix seconds | Timestamp used in the signature payload. |
+| `X-Webhook-Subscription-Id` | string | Id of the subscription that triggered this delivery. |
+| `X-Webhook-Signature` | `t=<ts>,v1=<hex>` | HMAC signature computed with the subscription secret. |
+| `content-type` | `application/json` | Always `application/json`. |
+
+### Legacy compatibility headers
+
+Chert also emits these older lowercase headers for existing integrations. New integrations should read the recommended `X-Webhook-*` headers above.
+
+| Header | Format | Description |
+|---|---|---|
+| `x-chert-event` | string | Same event type as `X-Webhook-Event`. |
+| `x-chert-event-id` | string | Same dedup key as `X-Webhook-Event-Id`. |
+| `x-chert-timestamp` | unix seconds | Same timestamp as `X-Webhook-Timestamp`. |
+| `x-chert-signature` | `v1,<ts>,<hex>` | Legacy HMAC signature format. |
+
+Both signature formats compute the same HMAC: `HMAC-SHA256(subscription_secret, "<ts>.<raw_body>")`.
+
+## Verifying the signature
+
+Compute the HMAC over the **raw** request body (exact bytes as received) and compare with constant-time equality. Do not parse and re-serialize the JSON before verifying.
+
+<CodeGroup>
+```js Node.js
+import { createHmac, timingSafeEqual } from "node:crypto"
+
+// Handles both x-chert-signature (v1,<ts>,<hex>)
+// and X-Webhook-Signature (t=<ts>,v1=<hex>).
+export function verify(rawBody, header, secret) {
+  let ts, hex
+  const legacy = /^v1,(\d+),([a-f0-9]+)$/i.exec(header || "")
+  const modern  = /^t=(\d+),v1=([a-f0-9]+)$/i.exec(header || "")
+  if (legacy)      { [, ts, hex] = legacy }
+  else if (modern) { [, ts, hex] = modern }
+  else return false
+
+  if (Math.abs(Date.now() / 1000 - Number(ts)) > 300) return false
+  const expected = createHmac("sha256", secret).update(`${ts}.${rawBody}`).digest("hex")
+  const a = Buffer.from(hex, "hex")
+  const b = Buffer.from(expected, "hex")
+  return a.length === b.length && timingSafeEqual(a, b)
+}
+```
+
+```python Python
+import hmac, hashlib, re, time
+
+def verify(raw_body: bytes, header: str, secret: str) -> bool:
+    legacy = re.match(r"^v1,(\d+),([a-f0-9]+)$", header or "")
+    modern = re.match(r"^t=(\d+),v1=([a-f0-9]+)$", header or "")
+    m = legacy or modern
+    if not m: return False
+    ts, hex_ = m.group(1), m.group(2)
+    if abs(time.time() - int(ts)) > 300: return False
+    expected = hmac.new(secret.encode(), f"{ts}.".encode() + raw_body, hashlib.sha256).hexdigest()
+    return hmac.compare_digest(hex_, expected)
+```
+
+```bash curl
+# Extract ts and hex from x-chert-signature: v1,<ts>,<hex>
+EXPECTED=$(printf "%s.%s" "$TS" "$BODY" | openssl dgst -sha256 -hmac "$SUBSCRIPTION_SECRET" -hex | awk '{print $2}')
+[ "$EXPECTED" = "$HEX_FROM_HEADER" ] && echo "ok" || echo "mismatch"
+```
+</CodeGroup>
+
+Reject any request that fails verification with `401`.
+
+## Retry behavior
+
+Chert makes one live delivery attempt to each matching subscription as soon as
+the event is recorded, and waits up to 30 seconds for your response. Any `2xx`
+response counts as delivered. Answer quickly and do slow work after you respond.
+
+| Response from your endpoint | Chert action |
+|---|---|
+| `2xx` | Marked delivered. |
+| `5xx`, a timeout, a network error, `408`, `409`, `425` or `429` | Retried by a job that runs every 5 minutes. The first retry comes 2 to 7 minutes after the event. |
+| Any other `4xx` | Not retried. Fix your endpoint, then replay the event. |
+
+Retries stop after 8 attempts in total, counting the live attempt, or when the
+event is 48 hours old, whichever comes first. The event then stays `failed` and
+its last recorded attempt says `dead-letter`. Replay it with
+`POST /api/v1/events/{id}/replay` once your endpoint is fixed.
+
+### Disabled subscriptions
+
+After 100 consecutive failed deliveries, Chert disables the subscription: it
+shows `is_active: false` and stops receiving live deliveries. While no other
+active subscription takes that event type, the retry job probes the disabled
+subscription with one of its still-retryable failed events on each run. One
+successful delivery re-enables it and resets `consecutive_failures` to `0`.
+To re-enable it yourself, send `PATCH /api/v1/webhook-subscriptions/{id}` with
+`{"is_active": true}`, which also resets the counter.
+
+Events recorded while the subscription is disabled are marked `failed` and are
+not retried. After you re-enable it, list them with
+`GET /api/v1/events?status=failed` and replay each one.
+
+## At-least-once semantics
+
+You may receive the same event more than once during retries, replays, or
+attachment-metadata repairs. Use `event_id` (also exposed in the
+`X-Webhook-Event-Id` header) to make side effects idempotent, but merge a
+redelivery when it contains richer attachment or group metadata.
+
+```js
+const completedSideEffects = new Set()
+
+function handle(event) {
+  upsertMessage(event.data.message) // Merge newly supplied metadata.
+
+  if (!completedSideEffects.has(event.event_id)) {
+    runSideEffects(event)
+    completedSideEffects.add(event.event_id)
+  }
+}
+```
+
+## Replaying missed events
+
+If your endpoint was down, list events with `delivery.status = failed` and replay them:
+
+```bash
+curl https://console.chert.dev/api/v1/events?status=failed \
+  -H "x-chert-tenant: $SLUG" -H "authorization: Bearer $SECRET"
+
+curl -X POST https://console.chert.dev/api/v1/events/{id}/replay \
+  -H "x-chert-tenant: $SLUG" -H "authorization: Bearer $SECRET"
+```
+
+To replay to one subscription instead of every matching active subscription, add `?subscription_id=<subscription_id>`.
+
+See [Events](/api/events) for the full debugging surface.
+
+## See also
+
+- [Events](/api/events)
+- [Webhook subscriptions](/api/webhook-subscriptions)
+- [Voice notes](/api/voice-notes)
+- [Attachments](/api/attachments)
+- [Authentication](/api/authentication)
+- [Errors](/api/errors)
+
+
+## Custom emoji reactions
+
+On enabled lines, `reaction.added` and `reaction.removed` preserve the custom
+Unicode emoji a contact used. Support depends on your line.
+Installing an SDK does not enable the feature on a line.
+
+### Subscribe to additions and removals
+
+Include both event names in your
+[webhook subscription](/api/webhook-subscriptions). When updating an existing
+subscription, preserve its current event choices and add `reaction.added` and
+`reaction.removed`. A PATCH replaces the entire `events` list. An empty list
+already receives both reaction events.
+
+The following example keeps message events and adds both reaction events.
+Adjust the list to retain every event your application already uses.
+
+```json
+{
+  "events": [
+    "message.received",
+    "message.failed",
+    "reaction.added",
+    "reaction.removed"
+  ]
+}
+```
+
+### Read the emoji
+
+Use the same [reaction envelope](#reactions-tapbacks) for custom additions and
+removals. The nested `data.reaction.reaction` value contains the emoji.
+
+```json
+{
+  "kind": "emoji",
+  "emoji": "🔥"
+}
+```
+
+| Field | Meaning |
+| --- | --- |
+| `event_type` | `reaction.added` or `reaction.removed` |
+| `data.reaction.reaction.emoji` | The exact observed Unicode sequence |
+| `data.reaction.target_message_id` | The message receiving the reaction |
+| `data.sender_handle` | The contact who reacted |
+
+Preserve skin tones, variation selectors, and joined emoji sequences. If the
+source omits the emoji or it contains control or bidirectional formatting
+characters, `kind` can remain `emoji` while `emoji` is absent. Do not infer a
+missing emoji from display text. Standard tapback kinds remain unchanged.
+
+### Verify your receiver
+
+In a test chat you control, have the contact add and remove an emoji. Confirm
+that your receiver gets both events with the expected emoji, target message,
+and sender. You can also inspect their stored payloads through
+[Events](/api/events) with `type` set to `reaction.added` or `reaction.removed`.
+Previously recorded events are not rewritten when support is enabled.
+
+Reactions sent by your own line are not echoed as incoming reaction webhooks.
+To send or remove a custom emoji through the API, use
+[React to a message](/api/messages/react#send-a-custom-emoji). Outbound custom
+reactions require line enablement and an idempotency key of their own.
+
+## Formatted inbound text
+
+On formatting-enabled lines, text parts can include `text_decorations` alongside
+`value`. The same range shape is available in recorded history. Preserve the
+plain text when styles are absent or your client cannot render them. See
+[Text formatting](/api/text-formatting) for UTF-16 range rules and preview scope.
+
+A text part can also include `mentions` (the people that the message names) and
+`text_animations`. See
+[Mentions and animated text](/api/mentions-and-animated-text#in-what-people-send).

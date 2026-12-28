@@ -1,0 +1,100 @@
+---
+title: "FaceTime CLI custom BYOR callbacks"
+sidebarTitle: "Custom BYOR callbacks"
+description: "Use your existing agent and session logic without building a receiver."
+---
+
+**Advanced: use this when your application owns session creation and cleanup.** For a named LiveKit agent, start with [chert dev](/facetime-cli/quickstart). The CLI receives call requests from Chert and invokes your application callbacks. Your application returns a ready LiveKit session; the wrapper does not create rooms or dispatch agents.
+
+The room can be in your own LiveKit project or a [room from Chert](/facetime/livekit#get-the-room-of-a-call). For a room from Chert, request it with `call.call_id`, join your agent, then return its `livekit_url`, `bridge.token` as `participant_token` and `agent.identity` as `remote_participant_identity`.
+
+**Both inbound FaceTime Audio and FaceTime Video are supported without a webhook.**
+Chert passes the requested media to `prepare` as `call.media`. Use a line enabled
+for the video directions you need and configure your agent to publish or consume
+those tracks; see [Audio, video, and caller vision](/facetime-cli/video).
+
+## Before you start
+
+`chert byor` uses [manual connector enrollment](/facetime-cli/manual-enrollment); for a named LiveKit agent, `chert dev` needs no enrollment step. Use Node **22.12+ (22.x), 24.x or 26.x**, macOS or Linux, and a durable local state directory. Start your agent using its normal command.
+
+<Steps>
+  <Step title="Install and initialize">
+    From your application's directory, install the published package:
+
+    ```bash
+    npm install --save-exact @trychert/facetime@0.1.0-beta.22
+    npx --no-install chert init --non-interactive --mode byor \
+      --config "$PWD/chert.json" --state-dir "$PWD/.chert/state"
+    ```
+
+    This creates `chert.json` and `chert-handler.ts`. It refuses to overwrite existing files. Keep the config and state out of version control.
+  </Step>
+  <Step title="Connect the generated callbacks">
+    Edit `chert-handler.ts` to call your application's existing session logic. No HTTP server is needed.
+
+    | Callback | Your application does |
+    | --- | --- |
+    | `health()` | Reports `available`, `unavailable`, or `unknown` without creating a session. |
+    | `prepare(call, context)` | Persists `call.operation_id`, then returns a ready session or declines before the deadline. |
+    | `lifecycle(call, event, context)` | Processes each `event.event_id` idempotently; acknowledges after durable processing. |
+    | `recover(call, context)` | Looks up the original operation, handles cancellation when required, and reports verified settlement and cleanup. |
+
+    `call.media.audio` is `true`; `call.media.video` is `true` for FaceTime Video
+    and `false` for FaceTime Audio. Preserve that choice in your session
+    preparation. Return `ready: true` only after the application is ready for
+    the requested media, or decline if it cannot support the call. The CLI
+    does not add camera capture or vision processing to your agent.
+
+    A ready-session response has this shape (values come from your application):
+
+    ```typescript
+    return {
+      action: "accept",
+      ready: true,
+      session_ref: session.reference,
+      session_expires_at: session.expiresAtMs,
+      livekit_url: session.livekitUrl,
+      participant_token: session.bridgeToken,
+      remote_participant_identity: session.agentIdentity,
+    };
+    ```
+
+    Use a non-secret session reference and a short-lived, call-scoped token. Expiry is an absolute Unix timestamp in milliseconds and must fit the token lifetime. Return `{ action: "decline" }` when you cannot prepare the call.
+
+    <Note>
+    The generated handler deliberately declines until you implement it. A returned `accept` must mean the session is actually ready. Preparation must finish within the supplied deadline and `context.remaining_ms`; the CLI does not make slow agent cold starts faster.
+    </Note>
+
+    Honor `context.signal` and `context.remaining_ms`. Recovery must inspect the original operation, never repeat preparation. Report `settled: true` only when no further creation can complete, and `cleanup: "clean"` only after verifying resources are cleaned up or absent.
+
+    `recover()` also runs during routine reconciliation of active or uncertain calls. A reconciliation read failure or unknown acceptance is not permission to delete an active room. Preserve resources until authoritative termination or applicable cancellation permits cleanup (including cancellation for expiry). Keeping an active session is not `cleanup: "clean"`; report settlement and cleanup separately and retain retries for failed deletion or late preparation.
+
+    The installed package includes a complete session-store example in `node_modules/@trychert/facetime/examples/byor/`. Adapt it to your application's durable storage and cleanup logic.
+  </Step>
+  <Step title="Compile and check">
+    Export the handler as an **ES module** and point the config at its compiled JavaScript. Use your application's existing ESM build. For a new standalone project, set `"type": "module"` in `package.json` and compile the generated file:
+
+    ```bash
+    npm pkg set type=module
+    npm install --save-dev --save-exact typescript@6.0.2 @types/node@24.13.6
+    npx tsc --module NodeNext --target ES2023 --skipLibCheck ./chert-handler.ts
+    npx --no-install chert check --config "$PWD/chert.json" --json
+    ```
+
+    `check` is non-allocating and currently exits **3** for partial diagnostics. Read the reported checks; this alone is not a failed installation or proof of a working FaceTime call.
+  </Step>
+  <Step title="Enroll, activate, and run">
+    Follow [Manual connector enrollment](/facetime-cli/manual-enrollment) to create an enrolled config and activate your chosen line. Run the connector with that config:
+
+    ```bash
+    npx --no-install chert byor --config "$PWD/chert.enrolled.json" --json
+    ```
+
+    Keep your agent and connector running. Test a real inbound call on the
+    intended line: confirm two-way audio and, for video, each required video
+    direction. A caller-vision test must verify fresh frames reach your model
+    or tool. End the call and verify cleanup before testing again.
+  </Step>
+</Steps>
+
+Missing or failed health is shown as unknown, not ready. Known-unavailable health declines calls; unknown health still allows bounded per-call preparation, which must explicitly establish readiness. Unresolved cleanup blocks new calls at the preview's capacity of one.

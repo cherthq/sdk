@@ -1,0 +1,92 @@
+---
+title: "Numbers not on iMessage"
+sidebarTitle: "Not on iMessage"
+description: List the numbers Apple reports cannot receive iMessage.
+icon: phone-slash
+---
+
+Apple decides which numbers can receive iMessage. When a first message to one of
+your recipients fails because Apple reports the number cannot receive iMessage
+(code [`4004`](/api/errors)), the number is added to this list when the line
+confirms Apple's answer (lines updated for it). A number that ever wrote to
+you, or that a later message on the same line reached, is never listed. The
+list covers the last 30 days unless you pass `since` (at most 90 days back). Use the list to clean your contact list: a new first message to these
+numbers fails the same way. The same list is on the **Not on iMessage** page
+of the dashboard, where you can also set your default for
+[`not_on_imessage`](/api/sending#numbers-not-on-imessage).
+
+## Request
+
+```bash
+curl "https://console.chert.dev/api/v1/recipients/not-on-imessage?limit=50" \
+  -H "Authorization: Bearer $CHERT_SIGNING_SECRET"
+```
+
+```ts Node.js
+const res = await fetch("https://console.chert.dev/api/v1/recipients/not-on-imessage?limit=50", {
+  headers: { Authorization: `Bearer ${process.env.CHERT_SIGNING_SECRET}` },
+})
+const { recipients, next_cursor } = await res.json()
+```
+
+```python Python
+import os, requests
+
+res = requests.get(
+    "https://console.chert.dev/api/v1/recipients/not-on-imessage",
+    params={"limit": 50},
+    headers={"Authorization": f"Bearer {os.environ['CHERT_SIGNING_SECRET']}"},
+)
+page = res.json()
+```
+
+| Query parameter | Notes |
+|---|---|
+| `limit` | 1 to 100. Default 50. |
+| `cursor` | `next_cursor` from the previous page. |
+| `since` | ISO 8601 time with a time zone. Only numbers found after it. Default: the last 30 days; at most 90 days back. |
+
+## Response
+
+```json
+{
+  "recipients": [
+    {
+      "phone": "+14155550123",
+      "chat_id": "0f2d3c1a-8b4e-4f6a-90d2-1a3b4c5d6e7f",
+      "phone_line_id": "2a4b6c8d-0e1f-4a3b-8c5d-7e9f1a2b3c4d",
+      "last_detected_at": "2026-12-18T09:00:00.000Z",
+      "message_id": "6f1c2a9e-3b4d-4e5f-8a7b-9c0d1e2f3a4b",
+      "detected": "before_send"
+    }
+  ],
+  "next_cursor": "2026-12-18T09:00:00.000+00:00|6f1c2a9e-3b4d-4e5f-8a7b-9c0d1e2f3a4b",
+  "count": 1
+}
+```
+
+| Field | Meaning |
+|---|---|
+| `phone` | The recipient, as you sent it. |
+| `chat_id` | The chat of that recipient. |
+| `phone_line_id` | The line of the most recent failed send. |
+| `last_detected_at` | When Apple's answer was last recorded for this number. |
+| `message_id` | The most recent failed send. `GET /api/v1/messages/{id}` returns it. |
+| `detected` | `before_send`: nothing was sent. `during_send`: the line sent the message and Apple's answer came back. |
+
+Each number appears once, newest first. A page can hold fewer than `limit`
+numbers while `next_cursor` is set; keep paging until `next_cursor` is `null`.
+
+## Errors
+
+| Code | HTTP | When |
+|---|---|---|
+| `1002` | 400 | `cursor` or `since` is not valid. |
+| `2001` | 404 | The bearer token is wrong, or the account is not active. |
+| `2004` | 401 | The signature is wrong, or the bearer token does not match the `x-chert-tenant` header. |
+
+## See also
+
+- [Sending](/api/sending#numbers-not-on-imessage)
+- [`message.failed` events](/api/receiving-replies#message-failed-envelope)
+- [Errors](/api/errors)

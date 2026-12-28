@@ -1,0 +1,87 @@
+---
+title: "Let people join a Shared line by text"
+sidebarTitle: "Invite by text"
+description: "Invite testers to your Free or Shared project and check where their messages and calls go."
+---
+
+## Why joining exists
+
+Several projects can share one number. A **joined phone** is one Chert currently routes to your project on that number, whether it joined by text or completed phone verification. One phone has one destination per number. The latest successful join wins for both direct texts and FaceTime calls. To switch back, send the other project's current code.
+
+## Find the code on the dashboard
+
+Sign in as a project owner or admin. Select the project and open [Messages](https://app.chert.dev/imessage) → **Invite testers by text**. Check the receiving number and **Joining on**. **Copy** copies the words to send. The code is different from the six digits used during account setup.
+
+Chert generates one unique code per project. Codes have six letters or digits, at least one letter, and exclude `0`, `O`, `1` and `I`. To let people text words you choose instead, [set your own phrase](#use-your-own-words).
+
+## Use your own words
+
+People can text a phrase you choose in place of `join <code>`, for example `yo lemme get on the waitlist taro`. Your code keeps working next to it.
+
+Set the phrase on [Messages](https://app.chert.dev/imessage) under **Your own phrase**, or with the API:
+
+```bash
+curl -X PUT https://app.chert.dev/api/v1/shared-join-code/phrase \
+  -H "Authorization: Bearer $CHERT_API_KEY" \
+  -H "X-Chert-Project-Id: $CHERT_PROJECT_ID" \
+  -H "Content-Type: application/json" \
+  -d '{"phrase": "yo lemme get on the waitlist taro"}'
+```
+
+`GET` on the same address returns the phrase, its status and an invite link. `DELETE` removes the phrase.
+
+- The person sends the whole phrase and nothing else. Capitals, punctuation and extra spaces don't matter.
+- A phrase has 6 to 80 characters and at least one word that only your project uses, such as its name. People text words such as "good morning" every day, so Chert refuses them.
+- `STOP`, `HELP`, `YES`, join codes and numbers can't be a phrase.
+- One project on a number can use a phrase. `409 join_phrase_taken` means that another project has it, so choose a different one.
+- If your project moves to a number where the phrase is in use, the status reads `taken`. Your code still works. Choose a new phrase.
+- When you change or remove a phrase, the old one stops at once. People who already joined stay connected.
+
+<Note>
+A phrase is easier to guess than a code. Anyone who sends it joins your project and can use its minutes, but can't see other people's messages. To stop new people, turn **Joining on** off.
+</Note>
+
+## Create an invite link, button and QR code
+
+Use **Text it** to open a draft, copy its link address for an invite button, or show the QR code on the card. The QR encodes the same link. Replace both placeholders below with the values on the card.
+
+```html
+<a href="sms:+15555550100?&amp;body=join%20ABC234">Join our beta</a>
+```
+
+The dashboard generates `sms:+15555550100?&body=join%20ABC234`. The prefix opens a composer. The person must check the destination and body, choose their phone number as the sender, and press **Send** over **iMessage**. If the draft opens empty, paste the copied phrase. Android SMS and green-bubble texts cannot join.
+
+## What the person sees
+
+Send a direct, text-only message. Case doesn't matter. Spaces, tabs and line breaks around the message or between the two words are fine. Keep the code itself together.
+
+| Message | Result |
+|---|---|
+| `join ABC234`, `JOIN   abc234`, or `ABC234` | Matches the example code |
+| Your own phrase, with any capitals or punctuation | Matches, if you set one |
+| `please join ABC234`, `join ABC234!`, or `join ABC234 👋` | Does not match |
+| A group message or a photo caption | Cannot join |
+
+For a project named **Study Club**, Chert sends this confirmation using up to 60 characters of the trimmed project name.
+
+> You're connected to Study Club. Call or text this number anytime.
+
+Without a name, the reply is “You're connected. Call or text this number anytime.”
+
+Wait for confirmation. The route becomes usable when Chert records the reply as sent. The successful join stays out of the agent's inbox. Send a separate **Hello** to test [receiving texts](/api/shared-messages). Sending the code again starts a fresh join and confirmation. A duplicate delivery of the same join event doesn't send another confirmation.
+
+## Limits and expiry
+
+Access lasts **30 days from joining**, subject to an active project and line. Calls and messages don't extend it. Plan to rejoin before expiry. Don't rely on a warning.
+
+At the [phone limit](/facetime/limits), a new phone gets no confirmation. An existing phone on the same project can rejoin. Switching projects revokes the previous route. Expiry alone doesn't remove the route from the join count. Neither action erases a phone already counted toward the project's distinct contacts.
+
+## Rotating the code or turning joining off
+
+**Rotate code** replaces the code and turns joining on, even if it was off. Replace old links and QR codes. Switch **Joining on** off to pause new joins without changing the code or your phrase. Neither action disconnects existing phones.
+
+## Troubleshooting
+
+A wrong, disabled, old, wrong-line or over-capacity code gets no join-specific reply. Chert handles the text like any other message. **If the phone already joined another project on that number, that project may receive it.** A valid code for a different project on the same number switches the phone to that project.
+
+With no active route, an ordinary direct text gets no automatic reply and no project inbox entry. Chert records an internal event receipt and processing outcome. Check the current number, code and [troubleshooting steps](/facetime/troubleshooting) before sending anything private.

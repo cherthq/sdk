@@ -1,0 +1,390 @@
+---
+title: "Send iMessages with the API"
+sidebarTitle: "Sending"
+description: POST /api/v1/send - shortest path to a 1:1 iMessage.
+icon: paper-plane
+---
+
+Use `/send` when you need to send a 1:1 text message or native voice note to a phone number or
+Apple ID email handle. Use [Create a chat](/api/chats/create) when you need a
+durable `chat.id`, attachments by URL, or chat history. Use [Create a
+group](/api/group-chats/create) for group chats.
+
+## Request
+
+```bash
+curl https://console.chert.dev/api/v1/send \
+  -H "Authorization: Bearer $CHERT_SIGNING_SECRET" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "phone": "+14155551234",
+    "body": "Hi Sam - got a minute?",
+    "idempotency_key": "send-2026-05-01-001"
+  }'
+```
+
+## Response
+
+```json
+{
+  "status": "sent",
+  "message_id": "6f1c2a9e-3b4d-4e5f-8a7b-9c0d1e2f3a4b",
+  "lead_id": "0f2d3c1a-8b4e-4f6a-90d2-1a3b4c5d6e7f",
+  "chat_id": "0f2d3c1a-8b4e-4f6a-90d2-1a3b4c5d6e7f",
+  "lead_created": true,
+  "convo_id": "8c1a9d2e-3b4f-4a5e-b6c7-d8e9fa0b1c2d",
+  "phone_line_id": "2a4b6c8d-0e1f-4a3b-8c5d-7e9f1a2b3c4d",
+  "recipient_imessage": "yes"
+}
+```
+
+| Response field | Notes |
+|---|---|
+| `recipient_imessage` | Apple's answer for this recipient, for information: `yes`, `no`, or `unknown` when the line gave no answer or its answer is old. Always present. On its own it never fails a send. |
+| `channel` | Present only when the line sent the message as `sms` or `rcs` from its own number (see [SMS fallback](#sms-fallback)). |
+| `warnings` | Present only when there is something to know: `line_volume_high` (see [New-conversation pace](#new-conversation-pace)), `line_resting` (see [Resting lines](#resting-lines)), `mentions_not_sent`, `formatting_not_sent` or `text_animations_not_sent` (this route sends plain text, so the field was left out: use [mentions and animated text](/api/mentions-and-animated-text) or [text formatting](/api/text-formatting)). A warning never blocks a send. |
+| `line_volume` | With `line_volume_high`: `{ phone_line_id, new_conversations_today, daily_pace }`. See [New-conversation pace](#new-conversation-pace). |
+
+## Fields
+
+| Field | Required | Notes |
+|---|---|---|
+| `phone` | Yes | Recipient phone or Apple ID email handle. E.164 is preferred for phones; common US formatting is normalized. Email handles such as `user@icloud.com` are lowercased. The field remains named `phone` for compatibility. |
+| `body` | Unless `voice_note` is set | Text to send. Blank lines split into separate iMessage bubbles — see [Message text and line breaks](#message-text-and-line-breaks). |
+| `idempotency_key` | No | Reusing the same key and body returns a saved result, including a saved failure. It does not guarantee duplicate-free retries. See [Retrying sends](#retrying-sends). |
+| `name` | No | Optional lead display name. |
+| `external_id` | No | Your CRM or application record id. |
+| `phone_line_id` | No | Send from a specific assigned sender line. If it differs from the current pin, Chert allows the send and re-pins future sends to that line. |
+| `attachments` | No | Array of attachment references (see below). |
+| `effect` | No | Apple send-effect name (see [Effects](#effects)). |
+| `override_opt_out` | No | `true` sends one message to a person who wrote STOP. See [Opt-outs](/api/opt-outs). |
+| `voice_note` | No | `{ "voice_note_id": "vn_..." }` returned by the [voice-note staging flow](/api/voice-notes). Native voice notes are available only on enabled phone lines. |
+| `not_on_imessage` | No | `"fail"` or `"sms_fallback"`: what to do when Apple reports the number is not on iMessage. When omitted, your account default applies (set it on the **Not on iMessage** page of the dashboard); with no default, `"fail"`. See [Numbers not on iMessage](#numbers-not-on-imessage). |
+
+## Voice notes
+
+Voice notes use a separate two-step workflow: stage genuine CAF or
+uncompressed WAV through `POST /api/v1/voice-notes`, then send the temporary
+`voice_note_id` from the exact `phone_line_id` returned by staging. The staged
+ID expires after 15 minutes and is invalidated by a phone-line service restart.
+
+Voice-note sends must not include `body`, `attachments`, `effect`, or
+`rich_link`; send companion content separately. See [Voice notes](/api/voice-notes)
+for format requirements, complete cURL/JavaScript/Python examples,
+idempotency guidance, and troubleshooting.
+
+## Message text and line breaks
+
+| Input | Result |
+|---|---|
+| Single newline (`\n`) | Stays inside one iMessage bubble. |
+| Blank line (two consecutive newlines) | Splits the text into separate iMessage bubbles. |
+| Windows-style `\r\n` or bare `\r` | Always normalized to `\n` before splitting. |
+| Literal escaped `\n` tokens | Converted to real line breaks only when the text contains **no** real newlines and includes an escaped blank-line pair (`\n\n`) — the signature of double-encoded JSON. Otherwise backslash sequences (file paths, regexes) pass through untouched. |
+
+Responses and message history echo the **normalized** text, not the raw bytes you sent. The same rules apply to `body` here and to text `parts[].value` on the chat routes.
+
+## Attachments
+
+`/send` accepts three reference shapes interchangeably. Upload first via [`POST /api/v1/attachments`](/api/attachments), then reference the returned `attachment_id`:
+
+```jsonc
+{
+  "phone": "+14155551234",
+  "body": "See attached.",
+  "attachments": [
+    "att_abc123",                                     // bare id (primary form)
+    { "id": "att_def456" },                           // alias
+    { "attachment_id": "att_ghi789" }                 // explicit
+  ]
+}
+```
+
+| Rule | Detail |
+|---|---|
+| Mixing `url` + `attachment_id` in one entry | Rejected with `1011`; the response includes `attachment_index` so you know which entry to fix. |
+| URL refs on `/send` | Not accepted — `/send` rejects `{ "url": "..." }` references with `1011`. Use [`POST /api/v1/chats`](/api/chats/create) for URL-fetch flows. |
+| `live_photo: true` | Not supported. `/send` rejects it with `1011`. |
+| Malformed `attachments` array | Returns `1002 INVALID_FIELD`. |
+
+## Effects
+
+Set `"effect": "<name>"` to attach an Apple send-effect (the same fullscreen / bubble effects you get from Messages on iOS). On most Dedicated lines the effect also plays on a text without an attachment. On a line without effects, such a text goes out without the effect, and the response does not say so.
+
+```json
+{
+  "phone": "+14155551234",
+  "body": "Congrats on the round!",
+  "effect": "celebration"
+}
+```
+
+## Behavior
+
+| Case | What happens |
+|---|---|
+| First send to a recipient | Chert creates a lead and pins a sender line. |
+| Follow-up to the same recipient | Chert reuses the pinned line by default. Passing `phone_line_id` can switch to another assigned sender line. |
+| Apple ID email recipient | Uses the same healthy assigned or pinned sender line selection as a phone recipient. |
+| Follow-up through chat routes | Use `chat_id` from this response as `{id}` in `/api/v1/chats/{id}/messages`. `lead_id` is the same id; `convo_id` is lower-level conversation storage. |
+| Duplicate body within the dedup window | Chert can return `duplicate` without sending again. |
+| URL in `body` | Chert attempts a rich preview bubble where the sender line supports it. If a rich preview cannot be generated, the URL may be delivered as plain text. |
+| First message to a number Apple reports not on iMessage | `422` with code `4004`. See [Numbers not on iMessage](#numbers-not-on-imessage). |
+| Follow-up in an existing conversation | Answers as before. A failure is `502` with code `4001`, `retryable: true`, unless the line reports that no message in that chat was ever delivered. |
+| First message that names a resting line | `409` with code `4005` and the lines that can take it, while another line can. See [Resting lines](#resting-lines). |
+| Delivery failure | `/send` uses a legacy flat error shape — see [Delivery failures](#delivery-failures) and [Retrying sends](#retrying-sends). |
+
+## Delivery failures
+
+`/send` does **not** use the enveloped `{ success, error, trace_id }` shape documented in [Errors](/api/errors). Failures return a flat object:
+
+```json
+{
+  "status": "failed",
+  "error": "send_failed",
+  "code": 4001,
+  "message": "Message delivery failed. Please retry or check message status later.",
+  "retryable": true,
+  "message_id": "6f1c2a9e-3b4d-4e5f-8a7b-9c0d1e2f3a4b"
+}
+```
+
+| Field | Notes |
+|---|---|
+| `status` | Always `"failed"` on a failure. |
+| `error` | The string `"send_failed"`, a stable legacy anchor. A resting line answers `"line_resting"` instead (code `4005`). |
+| `code` | Numeric Chert error code from the [error code registry](/api/errors). |
+| `reason` | `4xx` failures only. Human-readable failure detail. |
+| `message` | `5xx` failures only. A generic description replaces `reason` (and the ids below); the full detail is logged server-side. |
+| `retryable` | Whether the error may be transient. This alone does not establish that another send is safe. |
+| `message_id` | Present when Chert recorded the send. Use it with `GET /api/v1/messages/{id}`. |
+| `lead_id` / `chat_id` / `convo_id` | `4xx` delivery failures include the ids of the lead/chat the send targeted, so you can follow up through chat routes. |
+
+`/send` failure responses do **not** carry a `trace_id`. The enveloped `{ success: false, error: {...}, trace_id }` shape belongs to the other `/api/v1` routes.
+
+## Numbers not on iMessage
+
+Apple decides which numbers can receive iMessage. A message that starts the
+conversation with a number on a line (the first message from that line to that
+number) answers `422` with code `4004` (`recipient_not_on_imessage`,
+`retryable: false`) when Apple reports that the number cannot receive iMessage:
+
+```json
+{
+  "status": "failed",
+  "error": "send_failed",
+  "code": 4004,
+  "reason": "Recipient is not on iMessage (4004): Apple reports this number cannot receive iMessage",
+  "retryable": false,
+  "lead_id": "0f2d3c1a-8b4e-4f6a-90d2-1a3b4c5d6e7f",
+  "chat_id": "0f2d3c1a-8b4e-4f6a-90d2-1a3b4c5d6e7f",
+  "lead_created": true,
+  "convo_id": null,
+  "phone_line_id": "2a4b6c8d-0e1f-4a3b-8c5d-7e9f1a2b3c4d",
+  "recipient_imessage": "no",
+  "detected": "before_send",
+  "looked_up_at": "2026-12-18T09:00:00.000Z",
+  "not_on_imessage": "fail",
+  "message_id": "6f1c2a9e-3b4d-4e5f-8a7b-9c0d1e2f3a4b"
+}
+```
+
+| Field | Notes |
+|---|---|
+| `detected` | `before_send`: Apple answered "not on iMessage" for this number within the last 24 hours, so nothing was sent. `during_send`: the line sent the message and it failed on Apple's answer. A message with blank lines stops at the first bubble that fails. |
+| `not_on_imessage` | The choice that applied to this send. |
+| `sms_fallback` | With `not_on_imessage: "sms_fallback"`: `"no_sms_route"` when this line cannot text by SMS, `"failed"` when the line tried SMS and it failed. |
+
+When a send answers `4004`:
+
+- **First message:** the line sent it and it failed on Apple's "not on iMessage", or Apple answered "not on iMessage" for the number in the last 24 hours (`before_send`). An older answer never stops a send.
+- **Follow-up:** only when the line reports that no message in that chat was ever delivered and the contact never wrote to you. Any other follow-up answers as before: `502` / `4001`, `retryable: true`, with `recipient_imessage` for information.
+- **Never** when the line itself is limited by Apple: its answers are about the line, so a first message gets [`4005`](#resting-lines) instead. Never either when the line reports it cannot trust its answers right now: those sends answer `4001` as before.
+
+Choose what happens with `not_on_imessage`:
+
+| Value | What happens |
+|---|---|
+| `"fail"` (default) | A first message to a number Apple reported not on iMessage in the last 24 hours is not sent. A first message that fails on Apple's answer answers `4004`, unless the line's [automatic SMS retry](#pending-sends-and-line-enabled-sms-retry) sends it by SMS. |
+| `"sms_fallback"` | On a line that supports it, the message goes out as SMS or RCS from the line's own number when Apple says the number is not on iMessage; see [SMS fallback](#sms-fallback). On any other line, it answers `4004` with `sms_fallback: "no_sms_route"`. |
+
+Each `4004` also sends a [`message.failed`](/api/receiving-replies#message-failed-envelope)
+event with `error_code: 4004`. To see the numbers found so far, call
+[`GET /api/v1/recipients/not-on-imessage`](/api/not-on-imessage) or open the
+**Not on iMessage** page of the dashboard. A number is listed only when the
+line confirms Apple's answer (lines updated for it); a number that ever wrote
+to you, or that a later message on the same line reached, is never listed. Remove listed
+numbers from your list: a new first message to them fails the same way.
+
+## SMS fallback
+
+With `not_on_imessage: "sms_fallback"` (on the request, or as your account
+default), every text bubble to a phone number asks the line for SMS fallback,
+follow-ups included.
+When Apple says the number is not on iMessage and the line can text from its own
+number (its phone relays texts), the line sends the message as SMS, or as RCS
+when the carrier and both phones support it. The reply is a normal success:
+
+```json
+{
+  "status": "sent",
+  "message_id": "6f1c2a9e-3b4d-4e5f-8a7b-9c0d1e2f3a4b",
+  "lead_id": "0f2d3c1a-8b4e-4f6a-90d2-1a3b4c5d6e7f",
+  "chat_id": "0f2d3c1a-8b4e-4f6a-90d2-1a3b4c5d6e7f",
+  "lead_created": true,
+  "convo_id": "8c1a9d2e-3b4f-4a5e-b6c7-d8e9fa0b1c2d",
+  "phone_line_id": "2a4b6c8d-0e1f-4a3b-8c5d-7e9f1a2b3c4d",
+  "recipient_imessage": "no",
+  "channel": "sms"
+}
+```
+
+- `channel` is `sms` or `rcs`. `GET /api/v1/messages/{message_id}` and the
+  `message.sent`, `message.delivered` and `message.failed` events carry it too
+  (`data.message.channel`, with `data.message.service` the same value).
+- A message with blank lines keeps the fallback on every bubble. If a later
+  bubble fails after an earlier one went by SMS or RCS, the send answers `502`
+  with code `4103` (partial: check the conversation before sending again), never
+  `4004`.
+- If the line tries SMS and it fails, the send answers `4004` with
+  `sms_fallback: "failed"`.
+- If the line cannot confirm whether the SMS went out, the send answers `502`
+  with code `4103` (`retryable: false`): the text may have arrived. Check the
+  conversation and `GET /api/v1/messages/{message_id}` before sending again;
+  never resend it with a new `idempotency_key`. The message records
+  `sms_fallback: "unknown"`, and a later `message.delivered` event follows if it
+  went out.
+- The line can learn later that the SMS or RCS never left, also after a `sent`
+  answer: usually within minutes, at most 24 hours. Then the message reads
+  `failed` with code `4104` and `retryable: false`, and you get a
+  `message.failed` event. Nothing reached the recipient, so you can send the text
+  from another line. When only one bubble of several was not sent, the code is
+  `4103`: check the conversation before you send it again. If the other bubbles
+  then fail too, a second `message.failed` event has the final `4104`.
+- A line that cannot text by SMS answers `4004` with
+  `sms_fallback: "no_sms_route"`, and before a first message to a number Apple
+  already reports not on iMessage nothing is sent.
+- Without `sms_fallback` (the default `fail`), sends never ask for SMS.
+
+## Resting lines
+
+When Apple starts limiting new conversations on one of your lines, Chert rests
+the line from new conversations to protect it. Existing conversations on the
+line keep working. A first message that names a resting line with
+`phone_line_id` answers `409` with code `4005` while another of your lines can
+take it:
+
+```json
+{
+  "status": "failed",
+  "error": "line_resting",
+  "code": 4005,
+  "reason": "Apple is limiting new conversations on this line, so it is resting from new conversations; it resumes on its own when Apple allows it. Send this first message from another line: 7c1e5a2b-9d3f-4e6a-8b1c-2d4e6f8a0b1c. Existing conversations keep working.",
+  "retryable": false,
+  "lead_id": "0f2d3c1a-8b4e-4f6a-90d2-1a3b4c5d6e7f",
+  "chat_id": "0f2d3c1a-8b4e-4f6a-90d2-1a3b4c5d6e7f",
+  "lead_created": true,
+  "phone_line_id": "2a4b6c8d-0e1f-4a3b-8c5d-7e9f1a2b3c4d",
+  "available_phone_line_ids": ["7c1e5a2b-9d3f-4e6a-8b1c-2d4e6f8a0b1c"]
+}
+```
+
+Send the first message again from a line in `available_phone_line_ids`, or omit
+`phone_line_id` and Chert picks a line that takes new conversations.
+
+- **No other line can take it** (or your account sends from one configured
+  line): the first message still goes out from the resting line, and the reply
+  carries `warnings: ["line_resting"]`. Apple may not deliver it until the
+  limit ends. You also get a `line.resting` event (and an email, if an email is
+  set on your account), at most once per line per day.
+- **A first message that failed on a line Apple limits** answers `409` /
+  `4005` too, after the send. The number is not listed as not on iMessage.
+
+A line rests after the line reports two limited readings in a row, and rests
+at least 2 hours. It resumes on its own after two good readings, or after 6
+hours without a new sign of the limit. You get a
+[`line.resting`](/api/receiving-replies#line-resting-and-line-resumed) event when
+a line rests and a `line.resumed` event when it resumes, each at most once per
+line per day, plus an email for each if an email is set on your account.
+
+## New-conversation pace
+
+Chert does not cap how many conversations a line starts. Apple limits an account
+that starts too many new conversations, so a first message answers with a
+warning once your account has started more than 25 new conversations on that
+line today (Pacific time). The message is still sent:
+
+```json
+{
+  "status": "sent",
+  "message_id": "6f1c2a9e-3b4d-4e5f-8a7b-9c0d1e2f3a4b",
+  "phone_line_id": "2a4b6c8d-0e1f-4a3b-8c5d-7e9f1a2b3c4d",
+  "recipient_imessage": "unknown",
+  "warnings": ["line_volume_high"],
+  "line_volume": {
+    "phone_line_id": "2a4b6c8d-0e1f-4a3b-8c5d-7e9f1a2b3c4d",
+    "new_conversations_today": 26,
+    "daily_pace": 25
+  }
+}
+```
+
+Above the pace you also get one [`line.volume_high`](/api/receiving-replies#line-volume_high)
+event per line per day (and one email, if an email is set on your account). Follow-ups in existing conversations do
+not count. Spread first messages across your lines, or over more days, to keep
+each line under the pace.
+
+## Retrying sends
+
+When a result has been saved, repeating the same request with the same key
+returns that result, even if it failed. It does not initiate another attempt.
+Some failures occur before a result is saved. Concurrent requests and a lost
+response after dispatch can therefore cause duplicate sends, even with the same
+key. A new key starts a new send and can also duplicate delivery.
+
+If delivery is uncertain, check the message status with
+`GET /api/v1/messages/{id}` and the conversation history before sending again. Do not treat `retryable: true` as proof
+that a send did not happen. A future change is planned to improve retry and
+idempotency behavior; it is not available yet.
+
+## Common errors
+
+| Code | When |
+|---|---|
+| `1002` | Malformed `attachments` array. |
+| `1011` | Incompatible fields, including an attachment reference that mixes `url` and `attachment_id`, or a `voice_note` combined with body/attachments/effect. |
+| `4002` | No line has capacity. Not returned today: lines have no hourly limit. |
+| `4004` | A first message, or a follow-up in a chat never delivered, failed because Apple reports the number is not on iMessage. See [Numbers not on iMessage](#numbers-not-on-imessage). |
+| `4005` | A first message names a resting line while another line can take it, or failed on a line Apple limits. See [Resting lines](#resting-lines). |
+| `4098` | Unknown effect; response carries `allowed_effects`. |
+| `4099` | Feature not supported in this context. |
+
+See the full [error code reference](/api/errors).
+
+## See also
+
+- [Usage examples](/api/usage-examples)
+- [Create a chat](/api/chats/create)
+- [Create a group](/api/group-chats/create)
+- [Voice notes](/api/voice-notes)
+- [Attachments](/api/attachments)
+- [Errors](/api/errors)
+
+## Pending sends and line-enabled SMS retry
+
+On lines enabled for automatic SMS retry, eligible plain-text phone messages may
+retry once as SMS after a confirmed iMessage failure. Email recipients, groups,
+media and iMessage-only features are excluded. See [Retrying sends](#retrying-sends)
+before repeating a request.
+
+HTTP `202` with `status: "queued"` means the outcome is pending. Poll
+`GET /api/v1/messages/{message_id}` using the returned message ID. A final result
+reports the observed `service` (`imessage` or `sms`). `sent` does not imply
+recipient delivery; `delivered` is true only when delivery was observed. Use
+polling for pending retry results; do not assume a final webhook will follow.
+A send still pending 24 hours after the request reports `status: "failed"` with
+code `4103` (`delivery_unknown`).
+
+Code `4104` means the original send failed and the SMS retry failed or was
+unavailable. It is non-retryable. Code `4103` means the outcome is uncertain;
+do not start a new send with a different key merely because a request timed out.

@@ -1,0 +1,71 @@
+---
+title: "FaceTime Audio vs. Video"
+description: "Choose the right media experience for each call."
+---
+
+
+<Note>
+FaceTime Video can carry audio and video in both directions. Agent video and caller-camera capture are separate capabilities. Enabling video does not automatically enable caller capture. FaceTime Audio carries audio only.
+</Note>
+
+Outbound calls support **audio and video** on eligible Free, Shared, and Dedicated lines. Use `media: { audio: true, video: true }` with the same `POST /api/v1/calls` endpoint. The selected line must support outbound audio and video and have fresh readiness. Eligible lines do not need a separate project or line whitelist entry. See [Outbound](/facetime/outbound#line-eligibility).
+
+<a id="comparison" />
+
+## Media comparison
+
+|  | FaceTime Video | FaceTime Audio |
+| --- | --- | --- |
+| Avatar | Animated persona or participant video | No video track; voice only |
+| Connecting experience | Configured holding screen until agent video is ready; startup time varies | Silence during initialization |
+| Assistant config | Same assistant; avatar is rendered | Same assistant; avatar_id is unused |
+| Sessions | Two-way audio; agent video and optional caller video | Audio in both directions |
+| Call record | `media: { audio: true, video: true }` | `media: { audio: true, video: false }` |
+
+<a id="guidance" />
+
+## Practical guidance
+
+For coaching and movement analysis, connect the caller's video frames to your own vision pipeline. Media transport supplies the track; your agent supplies the perception and coaching behavior. Your agent gets the track in the [LiveKit room](/facetime/livekit) of the call.
+
+- Keep greetings concise. For outbound, wait for `bridge_ready` or the corresponding outbound `call.started` notification before speaking.
+- Inbound audio and video can use either the incoming-decision webhook or the
+  [CLI (`chert dev` or `chert byor`)](/facetime-cli/video). Video does not require a webhook.
+  Outbound audio and video start with an API request.
+- `call.incoming` includes `media`, so you can accept or decline by call type.
+
+
+Subscribe to the bridge participant's `facetime-remote-audio` and `facetime-remote-video` tracks. Handle camera mute and track changes throughout the call.
+
+## Group-call media
+
+On enabled Free, Shared, and Dedicated lines, [group calls](/facetime/group-calls)
+carry all FaceTime speakers in one mixed `facetime-remote-audio` track. There are
+no per-person audio tracks or Chert-provided speaker identities. Your agent owns
+any speaker recognition or diarization.
+
+Group video needs separate confirmation for your line and intended layout.
+Caller capture does not create a separate video track per person or guarantee
+that every tile is visible.
+
+## Caller capture and presentation
+
+Confirm caller capture is enabled for the assigned line before building a vision
+workflow. Depending on its configured profile, capture may include the FaceTime
+window's controls, names, or self-preview; it is not always a raw camera feed.
+Camera mute, lost capture, or a missing track must not be treated as a current
+image. Validate changing frames at your agent and at the recipient independently.
+
+Publish agent video at 1280x720 (16:9). Change how a line shows it on the line's
+page in the [Chert app](https://app.chert.dev), or with
+`PATCH /api/v1/lines/{lineId}` and a `facetime:write` key:
+
+| Field | Values | What it does |
+| --- | --- | --- |
+| `video_framing` | `fit` (default), `fill` | `fit` shows the whole frame, with black bars when it isn't 16:9. `fill` covers the screen and crops the rest. |
+| `connecting_screen_dismissal` | `audio` (default), `video` | Chooses whether audio or video readiness ends the holding screen. |
+| `connecting_screen_appearance` | `chert` (default), `black` | The holding screen's look. A line that can't show `black` answers `409`. |
+
+On Free and Shared, you can change only the first two; any other field answers
+`409 shared_line_setting`. A change doesn't affect the framing of a call in progress. See
+[Feature availability](/facetime/capabilities) for other media capabilities.

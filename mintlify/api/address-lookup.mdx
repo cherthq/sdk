@@ -1,0 +1,80 @@
+---
+title: "Check an address"
+sidebarTitle: "Check an address"
+description: See what Apple last said about a phone number or an email address.
+icon: magnifying-glass
+---
+
+Ask if a person is on iMessage, without sending anything.
+
+```bash
+curl -G https://console.chert.dev/api/v1/addresses/lookup \
+  -H "Authorization: Bearer $CHERT_SIGNING_SECRET" \
+  --data-urlencode "address=+14155551234"
+```
+
+```json
+{
+  "address": "+14155551234",
+  "input": "+14155551234",
+  "kind": "phone",
+  "imessage": "yes",
+  "looked_up_at": "2026-12-24T09:12:44.120Z",
+  "sms_fallback_available": false,
+  "reachable": "yes",
+  "service": "iMessage",
+  "services": ["iMessage"],
+  "phone_line_id": "2a4b6c8d-0e1f-4a3b-8c5d-7e9f1a2b3c4d"
+}
+```
+
+| `imessage` | Meaning |
+|---|---|
+| `yes` | Apple said that this address is on iMessage. |
+| `no` | Apple said in the last 24 hours that it is not. A first message to it fails with [`4004`](/api/errors). |
+| `unknown` | There is no answer from Apple that you can build on. Send as usual. |
+
+The check reads the last answer that Apple gave your line. It does not ask Apple again, so a person your
+line never wrote to is often `unknown`. On a line that more than one account uses, you get an answer
+only for people you have a chat with. An `unknown` is not a `no`: do not take these people off your list.
+
+| Field | Meaning |
+|---|---|
+| `looked_up_at` | When Apple gave the answer. |
+| `sms_fallback_available` | The line can text this number by SMS or RCS when you send with [`not_on_imessage: "sms_fallback"`](/api/sending#sms-fallback). It says what the line can do, not what the person's phone can receive. |
+| `phone_line_id` | The line that answered. |
+| `reachable`, `service`, `services` | Older fields. They follow `imessage`. |
+
+When the answer has no `imessage` field, the line cannot say what Apple answered. Then
+`reachable` says only that the address has the right form.
+
+## SMS or RCS
+
+Chert cannot tell you before a send if a person has RCS. The phone network decides between SMS and
+RCS when the message goes. After a send with SMS fallback, `channel` in the answer says `sms` or `rcs`. See
+[SMS fallback](/api/sending#sms-fallback).
+
+## Many addresses
+
+Send up to 50 addresses. The answers come in the same order.
+
+```bash
+curl -X POST https://console.chert.dev/api/v1/addresses/lookup \
+  -H "Authorization: Bearer $CHERT_SIGNING_SECRET" \
+  -H "Content-Type: application/json" \
+  -d '{ "addresses": ["+14155551234", "person@example.com"] }'
+```
+
+The answer is `{ "phone_line_id": "...", "results": [...] }`. An entry that is no phone number or email
+address has `error` and `error_code` `1003`, and the others are answered.
+
+## Choose the line
+
+Chert picks a line that can answer. To ask one line, add `phone_line_id` to the query or to the body. A line
+that is not yours answers [`2006`](/api/errors).
+
+## See also
+
+- [Numbers not on iMessage](/api/not-on-imessage)
+- [Send a message](/api/sending)
+- [Phone numbers](/api/phone-numbers)

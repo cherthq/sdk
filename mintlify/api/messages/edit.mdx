@@ -1,0 +1,194 @@
+---
+title: "Edit a sent iMessage"
+sidebarTitle: "Edit a message"
+description: "POST /api/v1/messages/:id/edit — edit a previously-sent outbound message within Apple's 15-minute window."
+icon: "pen-to-square"
+---
+
+<Note>
+**Auth.** HMAC v1 or bearer token — see [Authentication](/api/authentication).
+**Availability.** Dedicated, on most lines. Send a stable `idempotency_key`; the
+answer is `202 edit_requested`. A line without editing answers `4099`.
+</Note>
+
+Replaces the text of a previously-sent outbound message. Eligible recipients can show the bubble updated in place with an "Edited" marker. A successful response does not confirm recipient receipt; older recipient software can show a follow-up message. Apple enforces a **15-minute window from send time** — edits attempted after the window return an error.
+
+### Which id goes in the URL
+
+This is a message-scoped route: `{id}` is a `message_id`, not a `chat_id`. Prefer the Chert-issued **`message_id`** returned by [`POST /api/v1/send`](/api/sending), or the `message.id` returned by [`POST /api/v1/chats`](/api/chats/create) and [`POST /api/v1/chats/{id}/messages`](/api/chats/send-message). Chert resolves that id to the underlying iMessage identifier internally before applying the edit.
+
+<Note>
+For outbound messages surfaced by [`GET /api/v1/chats/{id}/messages`](/api/chats/list-messages), the listed message `id` is also accepted.
+</Note>
+
+## Eligible messages
+
+On native-edit-enabled lines, use the original Chert send receipt for one
+outbound, single-text-part iMessage in an existing phone-addressed direct chat.
+Only part `0` is supported. Groups, email recipients, SMS/RCS, media, replies,
+effects, and multipart originals are outside this rollout. The original sender
+must still be authorized. Other edit-enabled lines retain their existing scope.
+
+## Request
+
+`POST /api/v1/messages/{id}/edit`
+
+<RequestExample>
+
+```bash cURL
+curl -X POST https://console.chert.dev/api/v1/messages/msg_01H.../edit \
+  -H "x-chert-tenant: $TENANT" \
+  -H "x-chert-signature: v1,$TS,$SIG" \
+  -H "content-type: application/json" \
+  -d '{"new_text": "Updated copy — typo fix", "edited_part_index": 0, "idempotency_key": "edit-copy-001"}'
+```
+
+```js Node.js
+const ts = Math.floor(Date.now() / 1000)
+const body = JSON.stringify({ new_text: "Updated copy — typo fix", edited_part_index: 0, idempotency_key: "edit-copy-001" })
+const sig = crypto.createHmac("sha256", SIGNING_SECRET).update(`${ts}.${body}`).digest("hex")
+const res = await fetch(
+  `https://console.chert.dev/api/v1/messages/${messageId}/edit`,
+  {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      "x-chert-tenant": TENANT_SLUG,
+      "x-chert-signature": `v1,${ts},${sig}`,
+    },
+    body,
+  },
+)
+```
+
+```python Python
+import hmac, hashlib, json, time, requests
+ts = int(time.time())
+body = json.dumps({"new_text": "Updated copy — typo fix", "edited_part_index": 0, "idempotency_key": "edit-copy-001"})
+sig = hmac.new(SIGNING_SECRET.encode(), f"{ts}.{body}".encode(), hashlib.sha256).hexdigest()
+r = requests.post(
+    f"https://console.chert.dev/api/v1/messages/{message_id}/edit",
+    headers={
+        "Content-Type": "application/json",
+        "x-chert-tenant": TENANT_SLUG,
+        "x-chert-signature": f"v1,{ts},{sig}",
+    },
+    data=body,
+)
+```
+
+</RequestExample>
+
+## Response
+
+`202 edit_requested` confirms acceptance of the edit operation, not the
+recipient's updated bubble. `200 edited` describes the existing path's local
+result and also does not confirm recipient receipt. Branch on the actual status
+and response; do not require fields from the other response variant.
+
+<ResponseExample>
+
+```json 202 Accepted — native-edit-enabled line
+{
+  "status": "edit_requested",
+  "message_id": "msg_01H...",
+  "operation_id": "edit_0123456789abcdef0123456789abcdef",
+  "edited_part_index": 0,
+  "recipient_confirmed": false,
+  "retryable": false
+}
+```
+
+```json 200 OK — existing edit-enabled line
+{
+  "status": "edited",
+  "message_id": "msg_01H...",
+  "new_text": "Updated copy — typo fix",
+  "date_edited": "2026-05-27T16:42:11.318Z",
+  "edit_history": null
+}
+```
+
+</ResponseExample>
+
+### Path parameters
+
+<ParamField path="id" type="string" required>
+The Chert `message_id` returned by a send endpoint, or the outbound message `id` surfaced on chat-message listings.
+</ParamField>
+
+### Body
+
+<ParamField body="new_text" type="string" required>
+The replacement bubble text. Empty strings are rejected.
+</ParamField>
+
+<ParamField body="edited_part_index" type="integer" default="0">
+Zero-based text-part index. Native-edit-enabled lines require `0` and a single original text part; other lines retain their existing part support.
+</ParamField>
+
+<ParamField body="idempotency_key" type="string">
+Required for native-edit-enabled lines: a nonempty key up to 128 characters.
+Keep it for this exact message, part, and replacement text. Different content
+under the same key conflicts. Other edit paths do not gain idempotency merely
+because you include this field.
+</ParamField>
+
+Native-edit replacement text is limited to 16,384 UTF-8 bytes.
+
+### Response fields
+
+<ResponseField name="status" type="string">
+`"edit_requested"` acknowledges the native operation. `"edited"` is the existing local-result variant. Neither is recipient delivery.
+</ResponseField>
+
+<ResponseField name="message_id" type="string">
+Echoed-back `message_id` of the edited bubble.
+</ResponseField>
+
+<ResponseField name="new_text" type="string">
+Present on the `edited` variant: the replacement text requested.
+</ResponseField>
+
+<ResponseField name="date_edited" type="string">
+Present on the `edited` variant: reported local edit time, not recipient delivery time.
+</ResponseField>
+
+<ResponseField name="edit_history" type="array | null">
+Optional on the `edited` variant. An `edit_requested` response does not include recipient edit history.
+</ResponseField>
+
+## Errors
+
+| Code | HTTP | When |
+|---|---|---|
+| `1001` | 400 | `new_text` missing or empty. |
+| `1002` | 400 | The message is not one text part in a direct chat with a phone number, or `idempotency_key` or `edited_part_index` is not valid. |
+| `1004` | 400 | Invalid JSON body. |
+| `2003` | 404 | Message not found, or not owned by this tenant. |
+| `3002` | 503 | No sender line is available for this message. |
+| `4001` | 502 | Delivery failed: edit window may have expired, or the bubble is no longer editable. |
+| `4099` | 501 | Edit is not available on this phone line. |
+| `4103` | 502 | Native edit outcome is unconfirmed; `retryable: false`. Reconcile before another attempt. |
+
+See the full [error code reference](/api/errors).
+
+## Notes
+
+| Behavior | What it means |
+|---|---|
+| Editing limits | Apple allows up to five edits within fifteen minutes of the original iMessage. An expired or ineligible edit fails; SMS/RCS cannot be edited. |
+| Outbound only | You can only edit messages **you** sent. Inbound messages cannot be edited. |
+| Recipient experience | Compatible recipients can show an in-place edit; older software may show a follow-up message. |
+
+## See also
+
+- [React to a message](/api/messages/react)
+- [Send a message](/api/sending)
+
+A new key represents a new edit and can consume another edit attempt. Never
+change keys to work around an uncertain result.
+
+An error with `retryable: false` must not trigger an automatic edit retry. Preserve
+the original request and reconcile its outcome before submitting another edit.
+Chert sends no event for an edit that you make. For an edit that a contact makes, see [`message.edited`](/api/receiving-replies#edited-and-unsent-messages).

@@ -1,0 +1,63 @@
+---
+title: "Chert docs: iMessage and FaceTime APIs"
+sidebarTitle: Introduction
+description: "iMessage and FaceTime infrastructure for agents and applications"
+icon: house
+---
+
+Chert provides iMessage and FaceTime infrastructure for agents and
+applications. Chert is independent of Apple. Use the APIs to send, receive,
+and automate iMessage conversations, and to connect your agent to FaceTime
+calls.
+
+Start with [Which line and API do I need?](/choose-line) or [try Chert](/quickstart).
+
+## Pick an integration path
+
+<CardGroup cols={2}>
+  <Card title="Use a Shared line" icon="users" href="/facetime-cli/existing-project">
+    Connect an existing project, invite phones and test calls and texts.
+  </Card>
+  <Card title="Send from a Dedicated line" icon="code" href="/api/quickstart">
+    Send from your backend with bearer auth or HMAC. Best when you already own the product UI.
+  </Card>
+  <Card title="Build a FaceTime agent" icon="video" href="/facetime/quickstart">
+    Place native FaceTime calls from your backend and receive incoming calls through a webhook.
+  </Card>
+  <Card title="Install Salesforce" icon="salesforce" href="/salesforce/overview">
+    Add iMessage sending and reply logging to Lead, Contact, and Account records.
+  </Card>
+  <Card title="Install HubSpot" icon="hubspot" href="/hubspot/overview">
+    Send from contact records, workflow actions, and contact-created automations.
+  </Card>
+  <Card title="Connect Slack" icon="slack" href="/slack/overview">
+    Route replies into Slack channels for review, triage, and agent operations.
+  </Card>
+</CardGroup>
+
+## What Chert handles
+
+| Layer | What you get |
+|---|---|
+| Delivery | Managed iMessage lines, routing, retries, and delivery events. |
+| Conversation state | Tenant-scoped chats, messages, phone-line pinning, and reply history. |
+| Integrations | Packaged CRM and Slack surfaces on top of the same messaging layer. |
+
+## Start here
+
+- [Quickstart](/quickstart): choose Messaging API, FaceTime, Claude Code, Salesforce, HubSpot, or Slack.
+- [FaceTime OpenAPI quickstart](https://chert.dev/facetime-calls.openapi.json): create and inspect outbound calls with your own agent.
+- [Usage examples](/api/usage-examples): copy common API flows.
+- [Authentication](/api/authentication): bearer auth for scripts, HMAC for production.
+
+## Compare and choose
+
+If you are still choosing a provider, these guides on chert.dev compare iMessage and FaceTime options for AI agents, with dated sources:
+
+- [How to let users text your AI agent on iMessage](https://chert.dev/blog/text-your-ai-agent-on-imessage)
+- [How to give an AI agent a phone number](https://chert.dev/blog/give-an-ai-agent-a-phone-number)
+- [Best iMessage API for AI agents in 2026](https://chert.dev/blog/best-imessage-api-for-ai-agents)
+- [Sendblue alternatives for AI agents](https://chert.dev/blog/sendblue-alternatives-for-ai-agents)
+- [iMessage API pricing in 2026](https://chert.dev/blog/imessage-api-pricing)
+- [FaceTime AI: how to FaceTime an AI agent](https://chert.dev/blog/facetime-ai)
+

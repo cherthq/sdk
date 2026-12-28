@@ -1,0 +1,162 @@
+---
+title: "FaceTime Bring Your Own Room"
+sidebarTitle: "Bring Your Own Room"
+description: "You host the room; Chert joins it as the FaceTime gateway."
+---
+
+<Note>
+You don't need this page to start. Chert includes [LiveKit](/facetime/livekit) on every plan and makes a room for each call. Follow this page if you want to use your own LiveKit project, which LiveKit bills to you.
+</Note>
+
+Your server creates a LiveKit room, runs your agent, and mints a separate participant token for Chert's FaceTime bridge. Your agent joins the LiveKit project you configure. To initiate a call from your backend, use the [Outbound guide](/facetime/outbound).
+
+## Connect your own agent to a Chert-operated line
+
+A **Chert-operated line** means Chert runs the FaceTime endpoint and media bridge. It does not require you to use a **Chert-managed Assistant**. If you already have a coaching agent in your own LiveKit project, use BYOR: the agent and coaching logic stay there.
+
+| Resource | Who supplies it? |
+| --- | --- |
+| Provisioned FaceTime handle and bridge | Chert |
+| LiveKit project, room, and agent runtime | You |
+| Agent participant token | Your backend, for your agent |
+| Separate bridge participant token | Your backend, returned to Chert for this call |
+| Caller audio and optional video tracks | Chert's bridge publishes audio and, when separately enabled, caller video into your room |
+| Coaching, vision, and responses | Your agent consumes the caller media and publishes its response |
+
+You do not need to install or patch the open-source connector to use the Chert-operated service. These pages describe that service's BYOR contract; the open-source connector may have a different setup and feature set.
+
+<Note>
+**No standing credential exchange**
+
+Keep your LiveKit API key and secret on your backend. Return only a short-lived, room-scoped bridge token. Chert seals these credentials for redemption by the authorized worker command and scrubs them on terminal cleanup.
+
+</Note>
+
+<a id="setup" />
+
+## Set up inbound calls
+
+The steps below use an HTTPS webhook. For inbound audio and video without a
+webhook, use [`chert dev`](/facetime-cli/quickstart) for a named LiveKit agent or
+[`chert byor`](/facetime-cli/byor) for your own session callbacks. See the
+[CLI video guide](/facetime-cli/video) for agent video and caller-camera input.
+
+1. Obtain a Chert project and provisioned FaceTime line. Confirm its worker is accepting calls with fresh readiness.
+1. Open your line in **Lines**. Under **Webhook**, enter your HTTPS webhook URL and select **Update**. Signing is optional and new integrations default to unsigned; enable signing and save the one-time secret on your backend for authenticated delivery.
+1. Use `customer_decides` with no default Assistant. Assigning a published Assistant can select the managed route instead.
+1. Prepare your LiveKit room and agent before the decision deadline. When signing is enabled, verify webhook signatures over the raw request body.
+
+<a id="media" />
+
+## Audio and video
+
+Inbound video calls support agent video and separately enabled caller capture. Outbound audio and video are available on eligible Free, Shared, and Dedicated lines. Use `media: { audio: true, video: true }` on a line with outbound audio and video support and fresh readiness. Eligible lines do not need a separate project or line whitelist entry. See the [Outbound guide](/facetime/outbound#line-eligibility). Your agent receives caller audio and, when capture is enabled and available, caller video. The caller receives your agent's published audio and supported video in FaceTime.
+
+| Direction | LiveKit media |
+| --- | --- |
+| Caller audio → your agent | Audio track: `facetime-remote-audio` |
+| Caller video → your agent | Optional video track: `facetime-remote-video`; requires separate capture enablement |
+| Your agent audio → caller | Your agent's published audio track |
+| Your agent video → caller | Your agent's published video track |
+
+For video calls, request `media: { audio: true, video: true }`, confirm caller capture separately, and subscribe to the available tracks from the bridge participant. Publish your agent's audio and video into the same room. Audio-only calls use `video: false` and do not publish caller video. A caller who turns off their camera will not provide live camera frames until they turn it back on.
+
+<a id="token" />
+
+## Token requirements
+
+- Use a secure `wss://` LiveKit URL with no embedded credentials or fragment, and the default port or port 443.
+- Mint a signed LiveKit JWT with a nonempty `sub` identifying the bridge, distinct from your agent's identity.
+- Include integer Unix-second `nbf` and `exp` claims. The token must already be valid, unexpired, and have `exp - nbf ≤ 7200` seconds.
+- Set `video.roomJoin`, `video.canPublish`, and `video.canSubscribe` to `true`, scoped to exactly one room through `video.room`.
+- Supply a nonempty `remote_participant_identity` distinct from the bridge identity. This is required input, but the current worker selects the sole eligible audio publisher rather than enforcing an exact identity match.
+
+Use a fresh bridge token for each call. Single-use redemption refers to Chert's credential handoff; a LiveKit JWT is not inherently a one-use token. Never log the token or include it in browser-facing call records.
+
+<a id="inbound" />
+
+## Inbound flow
+
+1. FaceTime rings and Chert sends a `call.incoming` event, signed when your integration enables signing.
+1. Verify the signature when enabled and respond with HTTP 2xx and an accept or decline body within the decision deadline (five seconds by default).
+1. On acceptance, Chert authorizes the call and joins your room with the bridge token. Your agent must publish usable audio for the audio-ready gate.
+1. Monitor call lifecycle events and release your own agent resources when the call ends or fails.
+
+The legacy incoming event below uses illustrative IDs. Current-format events
+also include `data.from` with the observed caller phone number or email, or `null`
+when unknown. Legacy events omit that field. See
+[incoming caller identity](/facetime/webhooks#incoming-caller-identity) and accept
+both formats. Call information is nested under `data`.
+
+```json
+{
+  "event_id": "2e3f6bb2-567c-4ce9-94b6-2bdcc0538001",
+  "type": "call.incoming",
+  "created_at": "2026-09-19T19:00:00Z",
+  "data": {
+    "call_id": "c7161775-cd89-44e4-b1b1-93cc9c346b21",
+    "line_id": "a74e0182-9e14-4f0d-a202-d97cd31f8412",
+    "media": { "audio": true, "video": true },
+    "from_handle_hash": null,
+    "occurred_at": "2026-09-19T19:00:00Z"
+  }
+}
+```
+
+Accept with call-scoped credentials:
+
+```json
+{
+  "action": "accept",
+  "livekit_url": "wss://your-project.livekit.cloud",
+  "participant_token": "<fresh bridge JWT>",
+  "remote_participant_identity": "your-agent"
+}
+```
+
+To decline, return `{ "action": "decline" }`. Missing, late, or invalid decisions fail closed. A saved webhook URL alone does not prove the receiver works.
+
+<a id="tracks" />
+
+## Participants and tracks
+
+Give the bridge a unique identity through the token's `sub`. Subscribe to that participant's published tracks using the LiveKit SDK. Do not assume an identity such as `facetime-caller` is assigned automatically.
+
+The bridge publishes caller audio as `facetime-remote-audio` and, when caller capture is separately enabled and available, caller video as `facetime-remote-video`. Subscribe to the available tracks to consume caller media. Handle track publication, subscription, mute, and unpublish events, and inspect track kind rather than relying only on names.
+
+For agent-to-caller media, the current worker requires exactly one eligible remote participant with one unmuted published audio track. Silent auxiliary participants may be present. Avoid duplicate audio publishers, including an agent voice track alongside a second avatar voice track. Video-only publication does not satisfy audio readiness.
+
+### Example room and participant layout
+
+For one demo call, your backend can create a room named `coaching-demo-001` and use this layout. The names are examples that you choose, not fixed Chert identities.
+
+| Participant | Identity | Publishes | Subscribes to |
+| --- | --- | --- | --- |
+| Your coaching agent | `coach-001` | Agent audio and video | Caller audio and video |
+| Chert FaceTime bridge | `bridge-001` | `facetime-remote-audio` and `facetime-remote-video` | Agent audio and video |
+
+Mint two distinct tokens scoped to this room. Connect your agent using its own token. Mint Chert's bridge token with `sub: "bridge-001"` and the grants above, then return:
+
+```json
+{
+  "action": "accept",
+  "livekit_url": "wss://your-project.livekit.cloud",
+  "participant_token": "<JWT for bridge-001 in coaching-demo-001>",
+  "remote_participant_identity": "coach-001"
+}
+```
+
+In your agent, register track handlers before joining and enable subscriptions to both audio and video. Identify the caller participant by the bridge identity you chose. Feed its audio into your speech pipeline and its video frames into your vision or pose-analysis pipeline. Receiving a video track does not automatically enable vision in an audio-only agent; configure your agent to consume those frames. See LiveKit's [track subscription guide](https://docs.livekit.io/transport/media/subscribe/) and [raw media processing guide](https://docs.livekit.io/transport/media/raw-tracks/) for SDK examples.
+
+Use a separate room and agent session for each simultaneous call so teams' media and coaching state remain isolated. A shared LiveKit project can contain those separate rooms.
+
+## Concurrent demos
+
+Each FaceTime line handles one active call by default. Several teams can reuse one line sequentially; simultaneous demos need separate, ready lines or a number with concurrent calls, and enough capacity in your agent runtime. Check your lines and their numbers on the **Lines** page of the [Chert app](https://app.chert.dev) before publishing the demo schedule. See [capacity planning](/facetime/limits#capacity).
+
+<a id="cleanup" />
+
+## Ending and cleanup
+
+Either party may hang up. To request an end through the API, send `POST /api/v1/calls/{id}/end` with project authentication. Chert releases the bridge and scrubs its stored room credentials during terminal cleanup. Call records and operational events can remain; token expiry does not mean all records disappear. Your service owns cleanup of its agent, dispatch, and room.
+

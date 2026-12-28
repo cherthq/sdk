@@ -1,0 +1,52 @@
+---
+title: "Troubleshooting"
+description: "Diagnose missing texts, sign-in problems, busy lines and silent FaceTime calls."
+---
+
+## I texted the number and nothing happened
+
+Check **Lines** in the intended project. Send a direct blue iMessage from your phone number and follow [the join checks](/facetime/join-by-text#troubleshooting). Wait for confirmation, then send **Hello** separately. If the text appears in [the inbox](/api/shared-messages), check your reply process, the recipient and [usage](/facetime/limits). A FaceTime agent alone doesn't guarantee text replies.
+
+If other people have the same problem, check [Chert status](https://status.chert.dev) for a current incident.
+
+## My text went to a different project
+
+Stop sending private information. Check the project name in the confirmation and [switch projects](/facetime/join-by-text#why-joining-exists) before testing again.
+
+## It worked last month and stopped
+
+Check **Billing** and **Lines** for an expired trial or changed number. [Rejoin with the current code](/facetime/join-by-text#limits-and-expiry). If only the connector fails, check `chert whoami` and renew [project login](/facetime-cli/existing-project) if necessary.
+
+## backend_unreachable
+
+Check connectivity to `https://app.chert.dev` and the address used at login. The CLI refuses redirects on API requests. On a network requiring a proxy, set the proxy before starting Node. The CLI supports Node 22.12+ in 22.x, 24.x and 26.x. [Node's environment proxy support](https://nodejs.org/api/cli.html#node_use_env_proxy1) requires 22.21+ in 22.x or a supported newer major. Use Node 24 for this example.
+
+```bash
+export HTTPS_PROXY=http://proxy.example.com:8080
+export HTTP_PROXY="$HTTPS_PROXY"
+export NO_PROXY=localhost,127.0.0.1
+export NODE_USE_ENV_PROXY=1
+node -e "fetch('https://app.chert.dev/skills.md').then(r => console.log(r.status))"
+```
+
+Replace the example proxy and preserve any existing bypass list. A 200 checks HTTPS access. Retry the original command. Allow `registry.npmjs.org` for installation and `app.chert.dev` for login and API calls. For your own agent also allow the connector's secure WebSocket to `connector-relay-production.up.railway.app`, LiveKit signaling and media for the call's room (its address is `livekit_url` in the [room response](/facetime/livekit#get-the-room-of-a-call)), and your model provider (the voice starter uses `api.openai.com`). A working HTTPS proxy alone doesn't establish media connectivity.
+
+## login_origin_mismatch
+
+A saved sign-in belongs to the address that issued it. Check `CHERT_CONTROL_ORIGIN` and any `--backend` flag. To move a saved login to the current address, [sign in again and verify the project](/facetime-cli/existing-project#select-your-project). Don't edit the saved credential.
+
+## Line and API errors
+
+| Symptom | What to do |
+|---|---|
+| `line_in_use` | Another connector holds the line. Ask its operator to stop with Ctrl+C. Use `chert dev --takeover` only if you intend to replace that session. |
+| `line_in_call` | A call occupies the line. Wait for hangup and cleanup before running `chert dev` again. |
+| `shared_groups_disabled` | [Group texting](/facetime/group-texting) needs project and line access. Send individual texts instead. |
+| `not_connected` | The project lacks a linked iMessage account. On Free or Shared, use [Shared messages](/api/shared-messages). For Dedicated, check the selected project and connection under Messages. |
+| `join_code_member_required` | A project key can't manage invitations. [Sign in as an owner or admin](/facetime/join-by-text#find-the-code-on-the-dashboard). |
+
+## FaceTime connects and then ends
+
+Look for `remote_audio_timeout` or `bridge_remote_audio_timeout` in **Calls**. The bridge needs audible agent output within **10 seconds** of activation. Participant arrival may precede FaceTime readiness. Don't wait for the caller to speak.
+
+With `chert dev`, greet once on **`bridge_ready`**. Check the current room metadata and listen for updates until `chert_bridge_ready` is true. The [voice starter](/facetime-cli/build-agent) does this in `greet.mjs`. Confirm both processes are running, the right agent joined, its audio track is published and unmuted, and the model has working credentials and credit. A connected room or silent track alone won't keep the call alive.
