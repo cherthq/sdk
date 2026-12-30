@@ -77,3 +77,51 @@ Dedicated lines follow their configured recipient policy.
 
 Experimental busy incoming-attempt reporting does not create another slot or
 automatically add a second caller to the active group.
+
+## Read your allowance
+
+```bash
+curl https://app.chert.dev/api/v1/allowance \
+  -H "Authorization: Bearer $CHERT_API_KEY" \
+  -H "X-Chert-Project-Id: $CHERT_PROJECT_ID"
+```
+
+```json
+{
+  "data": {
+    "shared": true,
+    "plan": "trial",
+    "daily_minutes": 50,
+    "used_minutes_today": 4,
+    "minutes_left": 46,
+    "resets_at": "2026-12-31T00:00:00.000Z",
+    "trial_minutes_left": 46,
+    "trial_ends_at": "2026-12-31T18:20:00.000Z",
+    "trial_resets_left": 2,
+    "trial_reset_available": false,
+    "trial_line": {
+      "state": "held",
+      "held_until": "2026-12-31T18:20:00.000Z",
+      "released_at": null,
+      "minutes_left": 46,
+      "trial_ends_at": "2026-12-31T18:20:00.000Z",
+      "message": "Your trial line stays yours until your trial ends.",
+      "next_step": "Run chert dev and keep it running."
+    },
+    "managed_livekit": false,
+    "chert_rooms": true
+  },
+  "request_id": "0d6f5b0e-7c1a-4f0e-9a55-2f1f6f3f8a01"
+}
+```
+
+| Field | Meaning |
+|---|---|
+| `plan` | `trial` or `shared`. A Dedicated project answers `shared: false` and `plan: null`. |
+| `minutes_left` | The FaceTime minutes that the next call can use. |
+| `resets_at` | When new minutes start. |
+| `trial_ends_at`, `trial_resets_left` | The end of the trial and the resets that are left. Both are `null` on a paid plan. |
+| `trial_line` | Where a trial's line stands: `held` or `released`. `null` on a paid plan. |
+| `chert_rooms` | `true` while [Chert's LiveKit](/facetime/livekit) is on. |
+
+**Billing** in the Chert app shows the same numbers.

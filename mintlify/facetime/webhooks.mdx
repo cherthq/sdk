@@ -35,6 +35,114 @@ if (actual.length !== wanted.length || !timingSafeEqual(actual, wanted)) {
 }
 ```
 
+## Event bodies
+
+Every event has `event_id`, `type`, `created_at` and `data`. For `call.incoming`, see the [inbound flow](/facetime/bring-your-own-room#inbound-flow).
+
+### call.started
+
+```json
+{
+  "event_id": "7c9e6679-7425-40de-944b-e07fc1f90ae7",
+  "type": "call.started",
+  "created_at": "2026-12-28T19:00:07.000Z",
+  "data": {
+    "call_id": "c7161775-cd89-44e4-b1b1-93cc9c346b21",
+    "line_id": "a74e0182-9e14-4f0d-a202-d97cd31f8412",
+    "media": { "audio": true, "video": false },
+    "started_at": "2026-12-28T19:00:05.000Z"
+  }
+}
+```
+
+- For an incoming call, Chert makes this event when the call becomes `active`, and sends it at once.
+- For an outbound call, Chert makes it when the audio is ready, and sends it at the next run of the sender. That can be up to 1 minute later.
+
+Do not start your greeting on this event. Use [`chert_bridge_ready`](/facetime/livekit#know-when-to-greet) in the room, or the [`bridge_ready` event](/facetime/calls-api#events-of-a-call) of the call.
+
+### call.ended
+
+```json
+{
+  "event_id": "f47ac10b-58cc-4372-a567-0e02b2c3d479",
+  "type": "call.ended",
+  "created_at": "2026-12-28T19:04:12.000Z",
+  "data": {
+    "call_id": "c7161775-cd89-44e4-b1b1-93cc9c346b21",
+    "line_id": "a74e0182-9e14-4f0d-a202-d97cd31f8412",
+    "media": { "audio": true, "video": false },
+    "ended_at": "2026-12-28T19:04:12.000Z",
+    "duration_seconds": 245,
+    "reason": "remote_ended"
+  }
+}
+```
+
+`reason` has the same values as `terminal_reason` of the call: see [why a call ended](/facetime/calls-api#why-a-call-ended). `duration_seconds` is `null` when the call was never active.
+
+### call.failed
+
+```json
+{
+  "event_id": "9b2d7f3a-4c1e-4a8b-b6d5-3e2f1a0c9d8e",
+  "type": "call.failed",
+  "created_at": "2026-12-28T19:00:06.000Z",
+  "data": {
+    "call_id": "c7161775-cd89-44e4-b1b1-93cc9c346b21",
+    "line_id": "a74e0182-9e14-4f0d-a202-d97cd31f8412",
+    "media": { "audio": true, "video": false },
+    "ended_at": "2026-12-28T19:00:06.000Z",
+    "reason": "participant_not_found"
+  }
+}
+```
+
+Chert sends it for a call whose status is `failed` or `rejected`. It has no `duration_seconds`. When you get it or `call.ended`, stop your agent.
+
+## Set the webhook from your backend
+
+A webhook is an integration in the API. Make one, then assign it to your Dedicated line.
+
+```bash
+curl -X POST https://app.chert.dev/api/v1/integrations \
+  -H "Authorization: Bearer $CHERT_API_KEY" \
+  -H "X-Chert-Project-Id: $CHERT_PROJECT_ID" \
+  -H "Content-Type: application/json" \
+  -d '{"name": "Line webhook", "endpoint_url": "https://example.com/chert/calls", "signing_enabled": true}'
+```
+
+The answer has the ID of the webhook, and the signing secret one time:
+
+```json
+{
+  "data": {
+    "integration_id": "5e8d1c2b-7a6f-4b3c-9d0e-1f2a3b4c5d6e",
+    "secret_version_id": "9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d",
+    "secret_version": 1,
+    "signing_secret": "whsec_your_secret"
+  },
+  "request_id": "0d6f5b0e-7c1a-4f0e-9a55-2f1f6f3f8a01"
+}
+```
+
+Set up your receiver with the secret, then assign the webhook:
+
+```bash
+curl -X PATCH "https://app.chert.dev/api/v1/lines/$CHERT_LINE_ID" \
+  -H "Authorization: Bearer $CHERT_API_KEY" \
+  -H "X-Chert-Project-Id: $CHERT_PROJECT_ID" \
+  -H "Content-Type: application/json" \
+  -d '{"integration_id": "5e8d1c2b-7a6f-4b3c-9d0e-1f2a3b4c5d6e", "inbound_policy": "customer_decides", "default_assistant_id": null}'
+```
+
+To change the secret, rotate it. The answer has the new `signing_secret` one time:
+
+```bash
+curl -X POST "https://app.chert.dev/api/v1/integrations/$INTEGRATION_ID/rotate-secret" \
+  -H "Authorization: Bearer $CHERT_API_KEY" \
+  -H "X-Chert-Project-Id: $CHERT_PROJECT_ID"
+```
+
 <a id="delivery" />
 
 ## Delivery semantics

@@ -334,6 +334,38 @@ event per line per day (and one email, if an email is set on your account). Foll
 not count. Spread first messages across your lines, or over more days, to keep
 each line under the pace.
 
+## Read the status of a message
+
+```http
+GET /api/v1/messages/<message_id>
+```
+
+```json 200 OK
+{
+  "id": "6f1c2a9e-3b4d-4e5f-8a7b-9c0d1e2f3a4b",
+  "status": "sent",
+  "error": null,
+  "phone": "+15555550123",
+  "chat_id": "0f2d3c1a-8b4e-4f6a-90d2-1a3b4c5d6e7f",
+  "lead_id": "0f2d3c1a-8b4e-4f6a-90d2-1a3b4c5d6e7f",
+  "convo_id": "8c1a9d2e-3b4f-4a5e-b6c7-d8e9fa0b1c2d",
+  "phone_line_id": "2a4b6c8d-0e1f-4a3b-8c5d-7e9f1a2b3c4d",
+  "idempotency_key": "welcome-0001",
+  "external_id": null,
+  "created_at": "2026-12-18T09:00:00.000Z"
+}
+```
+
+The answer also has `request` and `response`: what you sent, and what Chert answered then.
+
+| `status` | Meaning | What to do |
+|---|---|---|
+| `queued` | The message is on its way. | Read again in a few seconds. A message that is still `queued` after 24 hours becomes `failed` with code `4103`. |
+| `sent` | The line sent it. | Nothing. For styled text the status can go on to `delivered` and `read`. |
+| `duplicate` | The line already sent a message with this key. | Nothing. |
+| `failed` | It did not go out, or the result is not known. `code` and `retryable` say which. | See [Errors](/api/errors). |
+| `received` | The id is a message that a person sent to you. | Nothing. |
+
 ## Retrying sends
 
 When a result has been saved, repeating the same request with the same key
