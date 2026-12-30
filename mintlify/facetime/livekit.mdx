@@ -120,19 +120,39 @@ The answer is `201` with the call:
 
 1. [Get the room](#get-the-room-of-a-call) with `data.id` right away.
 2. Join your agent with `livekit_url` and `agent.token`. Publish its audio, and keep it silent. Chert calls the person only when your agent's audio is in the room, and waits about 10 seconds for it. Without it, nobody is called and the call ends with `terminal_detail: bridge_expected_track_timeout`.
-3. Greet on `bridge_ready`. See [Outbound](/facetime/outbound#3-wait-for-answer-then-greet).
+3. [Greet when the caller can hear you](#know-when-to-greet).
 
 A `202` with `queued: true` means the call is [waiting for a busy shared line](/facetime/limits#waitlists-queues-and-group-capacity). It has no room until it has a call ID.
 
 ### Answer a call
 
-When `call.incoming` reaches your webhook, take `data.call_id` from it and [get the room](#get-the-room-of-a-call). Start your agent, then answer within the decision deadline, five seconds by default. Your agent has about 10 seconds to join.
+When `call.incoming` reaches your webhook, take `data.call_id` from it and [get the room](#get-the-room-of-a-call). Start your agent, then answer within the decision deadline, five seconds by default. Your agent has about 10 seconds to join. Then [greet when the caller can hear you](#know-when-to-greet).
 
 ```json
 { "action": "accept", "livekit": "chert" }
 ```
 
 Leave out the three LiveKit fields. If you can't get the room, answer `{ "action": "decline" }` or accept with your own LiveKit room. See the [inbound flow](/facetime/bring-your-own-room#inbound-flow) for the event and how to decline.
+
+### Know when to greet
+
+Joining the room comes a few seconds before the caller can hear you. When the call's audio is ready, Chert adds this to the room's metadata:
+
+```json
+{ "chert_call": "<call UUID>", "chert_bridge_ready": true, "at": "<time>" }
+```
+
+1. After your agent joins, read the room's metadata. The signal may already be there.
+2. If it isn't, listen for the room's metadata change event.
+3. Greet once when `chert_bridge_ready` is `true`, within 10 seconds. Without agent audio, the call ends with `remote_audio_timeout`.
+
+Your own keys stay when the metadata is a JSON object. Chert doesn't change metadata that isn't one. If your backend can't watch the room, poll `GET /api/v1/calls/{call_id}/events` for `bridge_ready`.
+
+In your own LiveKit project, `chert dev` sets this metadata. From your backend, use the `bridge_ready` event.
+
+### Keep one agent in the call
+
+The caller hears one agent for the whole call. A second agent that joins with the same token, or another one that publishes audio, ends the call. To change voice or add video during a call, keep the first agent connected and change what it publishes.
 
 ### Errors
 
