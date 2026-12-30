@@ -83,7 +83,7 @@ GET /api/v1/calls/<call ID>
 GET /api/v1/calls/<call ID>/events
 ```
 
-**Start the greeting on `bridge_ready`**, or the corresponding outbound `call.started` webhook when an integration is configured. Room join, HTTP 201, and an `active` status alone are not the signal to speak.
+**Start the greeting on `bridge_ready`.** Do not wait for the `call.started` webhook: on an outbound call it can arrive up to a minute late. Room join, HTTP 201, and an `active` status alone are not the signal to speak.
 
 Greet only once per call ID and ignore activation after the call ends or fails. Subscribe to the bridge's caller audio and publish your agent's replies into the room.
 

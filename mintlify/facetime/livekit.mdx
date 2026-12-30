@@ -126,6 +126,8 @@ A `202` with `queued: true` means the call is [waiting for a busy shared line](/
 
 ### Answer a call
 
+A webhook answers calls on a Dedicated line only. On the free trial and Shared, [`chert dev`](/facetime-cli/quickstart) answers them.
+
 When `call.incoming` reaches your webhook, take `data.call_id` from it and [get the room](#get-the-room-of-a-call). Start your agent, then answer within the decision deadline, five seconds by default. Your agent has about 10 seconds to join. Then [greet when the caller can hear you](#know-when-to-greet).
 
 ```json

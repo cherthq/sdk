@@ -158,7 +158,7 @@ The same Documentation tab also exposes a **Test-agent prompt** card — a self-
 
 ## Programmatic registration (advanced)
 
-If you don't have a console account yet — for example, an end-user-driven agent — you can register a tenant over HTTP. Send `POST /api/v1/register` with `{ "email": "you@example.com" }` and no credentials. The response has `tenant_slug` and `signing_secret`. Until you open the link in the verification email, which works for 24 hours, other calls answer `403` with code `2007`.
+If you don't have a console account yet — for example, an end-user-driven agent — you can register a tenant over HTTP. Send `POST /api/v1/register` with `{ "email": "you@example.com" }` and no credentials. The response has `tenant_slug` and `signing_secret`. The new account has no phone line, so it cannot send until it has one. Until you open the link in the verification email, which works for 24 hours, other calls answer `403` with code `2007`.
 
 ## See also
 

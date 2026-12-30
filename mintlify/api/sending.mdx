@@ -127,7 +127,7 @@ Set `"effect": "<name>"` to attach an Apple send-effect (the same fullscreen / b
 | Follow-up to the same recipient | Chert reuses the pinned line by default. Passing `phone_line_id` can switch to another assigned sender line. |
 | Apple ID email recipient | Uses the same healthy assigned or pinned sender line selection as a phone recipient. |
 | Follow-up through chat routes | Use `chat_id` from this response as `{id}` in `/api/v1/chats/{id}/messages`. `lead_id` is the same id; `convo_id` is lower-level conversation storage. |
-| Duplicate body within the dedup window | Chert can return `duplicate` without sending again. |
+| Same `idempotency_key` again | Chert returns `duplicate` without sending again. Without a key, two identical requests are two messages. |
 | URL in `body` | Chert attempts a rich preview bubble where the sender line supports it. If a rich preview cannot be generated, the URL may be delivered as plain text. |
 | First message to a number Apple reports not on iMessage | `422` with code `4004`. See [Numbers not on iMessage](#numbers-not-on-imessage). |
 | Follow-up in an existing conversation | Answers as before. A failure is `502` with code `4001`, `retryable: true`, unless the line reports that no message in that chat was ever delivered. |

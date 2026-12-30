@@ -62,7 +62,7 @@ Media attachments and rich links are not supported in the first group-create cal
 
 ## Response
 
-A 1:1 chat answers HTTP `202` with `status: "queued"`, and the message goes out in the background. Read the result with `GET /api/v1/messages/{id}`, or subscribe to [`message.sent` and `message.failed`](/api/receiving-replies#event-types). A new group is different: Chert waits for the line, so its `message.status` is `sent`.
+A 1:1 chat answers HTTP `202` with `status: "queued"`, and the message goes out in the background. Read the result with `GET /api/v1/messages/{id}` until `status` is `sent` or `failed`. Not every failure sends a [`message.failed`](/api/receiving-replies#event-types) event, so do not wait for the event alone. A new group is different: Chert waits for the line, so its `message.status` is `sent`.
 
 ```json
 {

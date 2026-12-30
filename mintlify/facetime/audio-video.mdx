@@ -28,7 +28,7 @@ Outbound calls support **audio and video** on eligible Free, Shared, and Dedicat
 
 For coaching and movement analysis, connect the caller's video frames to your own vision pipeline. Media transport supplies the track; your agent supplies the perception and coaching behavior. Your agent gets the track in the [LiveKit room](/facetime/livekit) of the call.
 
-- Keep greetings concise. For outbound, wait for `bridge_ready` or the corresponding outbound `call.started` notification before speaking.
+- Keep greetings concise. For outbound, wait for `bridge_ready` before speaking.
 - Inbound audio and video can use either the incoming-decision webhook or the
   [CLI (`chert dev` or `chert byor`)](/facetime-cli/video). Video does not require a webhook.
   Outbound audio and video start with an API request.

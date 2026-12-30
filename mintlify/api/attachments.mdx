@@ -57,7 +57,7 @@ curl -X PUT "$UPLOAD_URL" \
 HMAC is not supported on the binary upload route. Use bearer auth.
 
 <Note>
-Single PUTs accept up to **100 MB** per file. Chert streams the body straight through to storage — there is no in-memory buffering bottleneck, so large uploads scale with your network throughput. Set `Content-Length` on the PUT so we can fast-reject a body that exceeds the size you registered.
+A single PUT accepts up to **4.5 MB**. Send a larger file, up to 100 MB, by its public `url`. Set `Content-Length` on the PUT so we can fast-reject a body that exceeds the size you registered.
 </Note>
 
 ## 3. Send the attachment
@@ -118,7 +118,7 @@ You can include `parallel_attachments` on the first touch too — `POST /api/v1/
 |---|---|
 | Count | 2 to 10 images. With more than 10 media parts, each one is its own bubble. |
 | Supported image types | `image/jpeg`, `image/png`, `image/gif`, `image/webp`, `image/heic`, `image/heif` |
-| Per-file size | 100 MB max for registered uploads |
+| Per-file size | 4.5 MB for an upload, 100 MB for a public `url` |
 | Rendering | Chert requests grouped delivery. Apple devices decide the final collage or stack presentation. |
 | 1 image | Drop `parallel_attachments` — a single media part renders as a normal image bubble. |
 | Large batches | Split into multiple sends when you want predictable recipient UX. |

@@ -38,7 +38,7 @@ Chert connects a provisioned FaceTime line to your agent in a LiveKit room. [Liv
 
 [Use the CLI](/facetime-cli/quickstart) to handle inbound audio and video
 without building a webhook receiver. If you prefer
-your own receiver, the webhook flow is:
+your own receiver on a Dedicated line, the webhook flow is:
 
 1. A caller rings your provisioned FaceTime handle.
 2. Chert asks your backend to accept or decline.
@@ -58,7 +58,7 @@ Readiness checks gate call acceptance. A missing, late, or invalid acceptance re
 
 ## Place a call
 
-Send a project-authenticated request with the line ID, the recipient and `"livekit": "chert"` to `POST /api/v1/calls`. Join your silent agent to the [room for that call](/facetime/livekit#place-a-call). Chert dials from that line and bridges audio after answer. Start the greeting only on `bridge_ready` or the corresponding outbound `call.started` notification. See [Outbound](/facetime/outbound).
+Send a project-authenticated request with the line ID, the recipient and `"livekit": "chert"` to `POST /api/v1/calls`. Join your silent agent to the [room for that call](/facetime/livekit#place-a-call). Chert dials from that line and bridges audio after answer. Start the greeting only on `bridge_ready`. See [Outbound](/facetime/outbound).
 
 Outbound supports audio and video on eligible Free, Shared, and Dedicated lines. For FaceTime Video, use `media: { audio: true, video: true }` with a line that supports outbound audio and video and has fresh readiness. Eligible lines do not need a separate project or line whitelist entry. See [line eligibility](/facetime/outbound#line-eligibility).
 
