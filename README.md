@@ -13,6 +13,11 @@ and Python 0.3.0 source. These methods do not enable the service in production.
 **New here? Start with the [setup guide](docs/SETUP.md).** Coding agents can read
 [`llms.txt`](llms.txt) or run `chert-sdk context`.
 
+To connect a LiveKit agent to a provisioned line, see the [Chert FaceTime API](https://chert.dev/facetime)
+and follow the [FaceTime quickstart](https://docs.trychert.com/facetime/quickstart).
+This repository supplies API clients for the call lifecycle. Chert bridges the
+FaceTime call to the room your agent joins.
+
 **Using Claude Code?** Connect it to your Chert project over MCP, then sign in once
 in your browser. It gets read access to your project, lines, messages and calls:
 
