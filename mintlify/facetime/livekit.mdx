@@ -150,9 +150,17 @@ Your own keys stay when the metadata is a JSON object. Chert doesn't change meta
 
 In your own LiveKit project, `chert dev` sets this metadata. From your backend, use the `bridge_ready` event.
 
-### Keep one agent in the call
+### Change the agent during a call
 
-The caller hears one agent for the whole call. A second agent that joins with the same token, or another one that publishes audio, ends the call. To change voice or add video during a call, keep the first agent connected and change what it publishes.
+You can hand a live call to another agent, for example from a voice agent to a video agent.
+
+1. Start the second agent with the same LiveKit URL and token as the first one.
+2. When it joins, LiveKit removes the first agent. Don't let the first one reconnect.
+3. Publish one audio track from the second agent. The caller then hears it, and sees its video if the call has video.
+
+The caller hears silence until the second agent's audio starts, so load it before it joins. The room still shows `chert_bridge_ready: true`, so the second agent can speak right away.
+
+Only one agent can have audio in the room at a time. An agent that joins with another identity and publishes audio ends the call.
 
 ### Errors
 
