@@ -135,7 +135,7 @@ When Chert sends a message without something you asked for, the call still succe
 | `text_decorations` | Bold, italic, underline and strikethrough, [on some lines](/api/text-formatting), in an existing one-to-one chat and a message with one text part. Otherwise the text goes out plain. |
 | `subject` | Sent as the first line of the text. |
 | `effect` | Plays with one plain text on most lines. In any other message, the text goes out without it. |
-| `reply_to` | Not available yet. The message goes out without it. |
+| `reply_to` | One plain text goes out as an inline reply on most lines. In any other message, the text goes out without it. |
 | `mention`, `inline_stickers` | Not sent. The text goes out without them. |
 | `preferred_service` | Leave it out. `sms` and `rcs` answer `409`, and nothing is sent. |
 
@@ -164,7 +164,7 @@ When Chert sends a message without something you asked for, the call still succe
 | `media_url` | Must be a public address. |
 | `from_number` | Must be one of your Chert numbers. |
 | `text_formatting` | Not applied. The text goes out plain. To send formatted text, use [Chert's own call](/api/text-formatting). |
-| `send_style`, `reply_to` | No line has these yet. The message goes out without them. |
+| `send_style`, `reply_to` | Work with one plain text on most lines. In any other message, the text goes out without them. |
 | `status_callback` | Chert calls it for sent, delivered and failed, with at most two tries. Use an `outbound` webhook when you need every update. |
 | `Idempotency-Key` header | The same key returns the first answer. If the first try failed and nothing went out, the same key sends again. |
 
