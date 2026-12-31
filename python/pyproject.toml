@@ -15,7 +15,7 @@ dependencies = []
 
 [project.urls]
 Homepage = "https://chert.dev"
-Documentation = "https://docs.trychert.com"
+Documentation = "https://docs.chert.dev"
 Pricing = "https://chert.dev/pricing"
 Repository = "https://github.com/cherthq/sdk"
 
