@@ -11,10 +11,11 @@ Change the background of an existing iMessage conversation using your own image.
 The change comes from the chat's pinned sender line.
 
 <Note>
-Background changing is enabled per line. It works in existing one-to-one iMessage
-chats with phone recipients, and in groups on a line that lists
-`group_backgrounds`. SMS, email recipients, and automatic backgrounds on first
-contact are not supported.
+Backgrounds work on Dedicated lines, in existing one-to-one iMessage chats with
+phone recipients, and in groups on a line that lists `group_backgrounds`. A line
+without backgrounds answers `501`. A chat that uses SMS or RCS answers `422`, and
+nothing changes. Email recipients and automatic backgrounds on first contact are
+not supported.
 </Note>
 
 ## Groups
@@ -206,7 +207,7 @@ deliberately, send another PUT with the new image and a new key.
 | 403 | `2005` | The request is not authorized for the chat's project. |
 | 404 | `2002` | The chat was not found for your tenant. |
 | 409 | `1002` | The idempotency key conflicts with an earlier request. |
-| 422 | `4099` | The chat is ineligible, the line cannot change this group, or the operation could not start. |
+| 422 | `4099` | The chat is ineligible, for example an SMS or RCS chat, the line cannot change this group, or the operation could not start. |
 | 501 | `4099` | Background changing is unavailable on the selected line. |
 | 502 | `4001` | The operation failed or its outcome remains unconfirmed. |
 | 503 | `3002` | The selected line or chat lookup is unavailable. |
