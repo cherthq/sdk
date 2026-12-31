@@ -41,7 +41,7 @@ Chert may route a tenant through different managed delivery infrastructure, but 
 | Send a one-time location pin | `POST /api/v1/locations` |
 | Build a conversation UI | `POST /api/v1/chats`, then `POST /api/v1/chats/{id}/messages` |
 | Create a group | `POST /api/v1/chats` with 2-31 recipients in `to` |
-| Change a conversation background | [Set, check, or clear a background](/api/chats/background) on enabled lines |
+| Change a conversation background | [Set, check, or clear a background](/api/chats/background) on a Dedicated line |
 | Look up one message | `GET /api/v1/messages/{id}` |
 | Send a file | `POST /api/v1/attachments`, `PUT upload_url`, then send a `media` part |
 | Send multiple images | Upload attachments, then send them through a chat message with `parallel_attachments: true` |
