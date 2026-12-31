@@ -4,6 +4,8 @@ sidebarTitle: "Webhooks"
 description: "Receive call lifecycle events with optional signature verification."
 ---
 
+A webhook answers calls on a Dedicated line only. On the free trial and Shared, [`chert dev`](/facetime-cli/quickstart) answers them.
+
 Open your line in **Lines**. Under **Webhook**, enter the URL and select **Update**. New integrations default to unsigned delivery. Enable signing to authenticate deliveries, configure your receiver with the one-time secret, and complete the signing setup before assigning the integration. Other lines and existing calls keep their original webhook. A saved URL does not verify delivery.
 
 ## Event types
@@ -11,9 +13,9 @@ Open your line in **Lines**. Under **Webhook**, enter the URL and select **Updat
 | Event | Fires when | Notes |
 | --- | --- | --- |
 | `call.incoming` | An inbound call is detected | Your response accepts or declines customer_decides calls within five seconds |
-| `call.started` | The call is answered and media is bridged |  |
-| `call.ended` | A call ends | Includes duration and terminal_reason |
-| `call.failed` | A call cannot be completed | Includes a named failure reason |
+| `call.started` | The call is answered and media is bridged | On an outbound call it can arrive up to a minute late. Greet on `bridge_ready` instead |
+| `call.ended` | A call ends | Includes `ended_at`, `duration_seconds` and `reason` |
+| `call.failed` | A call cannot be completed | Includes `ended_at` and `reason` |
 
 <a id="signature" />
 

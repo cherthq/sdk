@@ -51,7 +51,7 @@ retention and handling.
 
 ## Lifecycle and cleanup
 
-For outbound audio and video, wait for `bridge_ready` (or the corresponding outbound `call.started` webhook) before starting the greeting. Deduplicate by call ID and ignore activation after termination.
+For outbound audio and video, wait for `bridge_ready` before starting the greeting. Deduplicate by call ID and ignore activation after termination.
 
 Monitor status, lifecycle events, and terminal reason. If your integration receives a call-ended or failure event, release your agent resources. Chert cleans up its bridge and stored room credentials; your service stops its agent and cleans up any room it made.
 

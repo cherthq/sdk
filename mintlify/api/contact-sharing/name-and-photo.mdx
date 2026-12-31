@@ -66,7 +66,7 @@ Apple usually has a change in about 10 seconds. Read the profile every 5 seconds
 | `none` | The line has no name and photo yet. |
 | `accepted` | The line has the change. Apple has not confirmed it. |
 | `published` | Apple has this name and photo. |
-| `failed` | Apple did not publish the change. `reason` says why. Try again with a new `Idempotency-Key`. |
+| `failed` | Apple did not publish the change. `reason` says why. Wait three minutes after the last change, then try again with a new `Idempotency-Key`. |
 
 `can_change` is `false` when the line can't change its name and photo now.
 

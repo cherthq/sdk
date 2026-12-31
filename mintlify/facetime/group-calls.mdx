@@ -94,8 +94,7 @@ On a busy shared line, `when_busy: "queue"` opts into the
 [busy-call queue](/facetime/limits#waitlists-queues-and-group-capacity); a `202`
 waiting receipt is not an allocated call.
 
-Wait for `bridge_ready` or the corresponding outbound `call.started` notification
-before greeting. This does not confirm that everyone joined: unanswered
+Wait for `bridge_ready` before greeting. This does not confirm that everyone joined: unanswered
 invitations and partial joins are possible. There is no participant-count API.
 
 <a id="media-capacity-and-ending" />

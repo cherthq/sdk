@@ -18,7 +18,7 @@ Replaces the text of a previously-sent outbound message. Eligible recipients can
 This is a message-scoped route: `{id}` is a `message_id`, not a `chat_id`. Prefer the Chert-issued **`message_id`** returned by [`POST /api/v1/send`](/api/sending), or the `message.id` returned by [`POST /api/v1/chats`](/api/chats/create) and [`POST /api/v1/chats/{id}/messages`](/api/chats/send-message). Chert resolves that id to the underlying iMessage identifier internally before applying the edit.
 
 <Note>
-For outbound messages surfaced by [`GET /api/v1/chats/{id}/messages`](/api/chats/list-messages), the listed message `id` is also accepted.
+For outbound messages surfaced by [`GET /api/v1/chats/{id}/messages`](/api/chats/list-messages), the listed message `id` is also accepted on some lines. The id that the send returned works on every line.
 </Note>
 
 ## Eligible messages

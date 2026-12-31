@@ -27,7 +27,7 @@ connected HubSpot account. Each setting persists immediately on save.
 | **Bound Chert project** | The project the install was launched from | All sends from this HubSpot account land in this project's lead pool. Re-pointing requires a disconnect and reconnect. |
 | **Phone line** | Pool default | The phone line that sends from. Leave on **Pool default** to let Chert pick from the project's healthy lines on each send. |
 | **Auto-create leads on workflow send** | On | When a workflow action fires for a contact whose phone is not in Chert yet, create a lead before sending. Off makes the workflow action no-op for unknown contacts. |
-| **Auto-send on contact creation** | Off | When a contact is created in HubSpot, fire an iMessage immediately using the project's CRM template. |
+| **Auto-send on contact creation** | On | When a contact with a phone number is created in HubSpot, fire an iMessage immediately using the project's CRM template. Turn it off if you do not want to text every new contact. |
 | **Auto-send template override** | Empty | Optional template used by auto-send on contact creation only. When empty, falls back to the project's CRM template. |
 | **Label** | HubSpot account ID | Display label shown on the admin dashboard. Cosmetic only. |
 

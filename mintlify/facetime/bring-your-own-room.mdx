@@ -82,9 +82,8 @@ Use a fresh bridge token for each call. Single-use redemption refers to Chert's 
 1. On acceptance, Chert authorizes the call and joins your room with the bridge token. Your agent must publish usable audio for the audio-ready gate.
 1. Monitor call lifecycle events and release your own agent resources when the call ends or fails.
 
-The legacy incoming event below uses illustrative IDs. Current-format events
-also include `data.from` with the observed caller phone number or email, or `null`
-when unknown. Legacy events omit that field. See
+The incoming event below uses illustrative IDs. `data.from` has the caller's
+phone number or email, or is `null` when unknown. Older events omit it. See
 [incoming caller identity](/facetime/webhooks#incoming-caller-identity) and accept
 both formats. Call information is nested under `data`.
 
@@ -97,6 +96,7 @@ both formats. Call information is nested under `data`.
     "call_id": "c7161775-cd89-44e4-b1b1-93cc9c346b21",
     "line_id": "a74e0182-9e14-4f0d-a202-d97cd31f8412",
     "media": { "audio": true, "video": true },
+    "from": { "type": "phone_number", "value": "+15555550123" },
     "from_handle_hash": null,
     "occurred_at": "2026-09-19T19:00:00Z"
   }

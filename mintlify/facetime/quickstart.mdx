@@ -55,6 +55,8 @@ To use your own LiveKit project instead, follow [Bring Your Own Room](/facetime/
   <Tab title="Inbound">
     <a id="webhook" />
 
+    A webhook answers calls on a Dedicated line only. On the free trial and Shared, [`chert dev`](/facetime-cli/quickstart) answers them.
+
     Set the line to `customer_decides` with no default Assistant. Configure its HTTPS Integration URL. If you enable webhook signing, store the signing secret on your backend and verify incoming signatures.
 
     On `call.incoming`, [get the room](/facetime/livekit#get-the-room-of-a-call) with `data.call_id` and start your agent in it. Return an accept response within the decision deadline (five seconds by default):
@@ -95,7 +97,7 @@ To use your own LiveKit project instead, follow [Bring Your Own Room](/facetime/
 
     [Get the room](/facetime/livekit#get-the-room-of-a-call) with that call ID right away and join your agent. Publish its audio and, for video, its video or avatar track. Chert calls the person only when your agent's audio is in the room, and waits about 10 seconds for it.
 
-    Poll `GET /api/v1/calls/<call ID>/events` with the same project headers. Start the greeting once on `bridge_ready`, or the corresponding outbound `call.started` webhook. Room join or an `active` status alone is insufficient. Ignore activation after termination.
+    Poll `GET /api/v1/calls/<call ID>/events` with the same project headers. Start the greeting once on `bridge_ready`. Room join or an `active` status alone is insufficient. Ignore activation after termination.
 
     See [Outbound](/facetime/outbound) for phone destinations, line selection, and the full flow.
   </Tab>
