@@ -17,6 +17,7 @@ Use the [OpenAPI quickstart](https://chert.dev/facetime-calls.openapi.json) for 
 | `GET` | `/v1/calls/{callId}` | Read a call |
 | `GET` | `/v1/calls/{callId}/events` | Read recorded lifecycle events |
 | `GET` | `/v1/calls/{callId}/transcript` | Read the transcript, when `has_transcript` is true. Otherwise `404 transcript_not_found`. |
+| `POST` | `/v1/calls/{callId}/transcript` | [Save the transcript](#save-a-transcript) from your agent |
 | `POST` | `/v1/calls/{callId}/room` | Get the [LiveKit room](/facetime/livekit#get-the-room-of-a-call) of a call and a token for your agent |
 | `POST` | `/v1/calls/{callId}/end` | Request that a call end |
 
@@ -64,6 +65,59 @@ curl -X POST "https://app.chert.dev/api/v1/calls/$CALL_ID/end" \
   -H "Idempotency-Key: $END_KEY" \
   -H "Content-Type: application/json" \
   --data-binary '{}'
+```
+
+### Save a transcript
+
+Chert doesn't transcribe your agent's calls. Your agent can save what was said when the call ends. The transcript then shows in **Calls** and `has_transcript` becomes `true`.
+
+```bash
+curl -X POST "https://app.chert.dev/api/v1/calls/$CALL_ID/transcript" \
+  -H "Authorization: Bearer $CHERT_API_KEY" \
+  -H "X-Chert-Project-Id: $PROJECT_ID" \
+  -H "Content-Type: application/json" \
+  --data-binary '{
+    "turns": [
+      { "occurred_at": "2027-01-02T05:00:03Z", "speaker": "agent", "text": "Hi, how can I help?" },
+      { "occurred_at": "2027-01-02T05:00:07Z", "speaker": "caller", "text": "I would like to book a table." }
+    ]
+  }'
+```
+
+- Use an API key with write access.
+- Send 1 to 1,000 turns, up to 512 KB in all. `speaker` is `caller` or `agent`.
+- Send the whole transcript once. The same turns again return `200`. Different turns return `409 transcript_conflict`, because a saved transcript can't be changed.
+- Get consent where the law asks for it. See [Retained records](/facetime/security#transcripts).
+
+With a LiveKit agent in Python, call this from `on_session_end` with `ctx.make_session_report().chat_history.messages()`:
+
+```python
+import os
+from datetime import datetime, timezone
+
+import aiohttp
+
+
+async def save_transcript(call_id, messages):
+    turns = [
+        {
+            "occurred_at": datetime.fromtimestamp(m.created_at, timezone.utc).isoformat(),
+            "speaker": "caller" if m.role == "user" else "agent",
+            "text": m.text_content[:8000],
+        }
+        for m in messages
+        if m.role in ("user", "assistant") and m.text_content
+    ]
+    if not turns:
+        return
+    headers = {
+        "Authorization": f"Bearer {os.environ['CHERT_API_KEY']}",
+        "X-Chert-Project-Id": os.environ["CHERT_PROJECT_ID"],
+    }
+    url = f"https://app.chert.dev/api/v1/calls/{call_id}/transcript"
+    async with aiohttp.ClientSession(headers=headers) as http:
+        async with http.post(url, json={"turns": turns}) as response:
+            response.raise_for_status()
 ```
 
 ### Events of a call
